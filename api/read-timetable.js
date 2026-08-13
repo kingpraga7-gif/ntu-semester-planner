@@ -1,8 +1,8 @@
 const crypto = require('crypto');
 
 const MODEL = process.env.OPENAI_TIMETABLE_MODEL || 'gpt-5.6-luna';
-const MAX_IMAGE_LENGTH = 1_400_000;
-const MAX_TOTAL_IMAGE_LENGTH = 4_100_000;
+const MAX_IMAGE_LENGTH = 2_000_000;
+const MAX_TOTAL_IMAGE_LENGTH = 4_200_000;
 
 function send(response, status, body) {
   response.setHeader('Cache-Control', 'no-store');
@@ -28,10 +28,12 @@ function responseText(result) {
 const timetableSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['isWishTimetable', 'message', 'classes'],
+  required: ['isRegistrationTable', 'message', 'rowCount', 'classes', 'warnings'],
   properties: {
-    isWishTimetable: { type: 'boolean' },
+    isRegistrationTable: { type: 'boolean' },
     message: { type: 'string' },
+    rowCount: { type: 'integer' },
+    warnings: { type: 'array', items: { type: 'string' } },
     classes: {
       type: 'array',
       items: {
@@ -64,19 +66,19 @@ const timetableSchema = {
   }
 };
 
-const instructions = `You extract class sessions only from NTU WISH weekly timetable screenshots.
+const instructions = `You extract class sessions only from NTU course registration-table screenshots.
 
-Read all supplied photos together. They may overlap or show different portions of one timetable. Accept only the WISH weekly grid containing TIME/DAY and weekday columns. If the photos are not that format, set isWishTimetable=false and return no classes.
+Read all supplied photos together, in their supplied order. They may be consecutive or overlapping portions of one table. Accept only a registration table whose columns include Course, Title, Class Type, Group, Day, Time, Venue, and Remark. If that structure is absent, set isRegistrationTable=false and return no classes.
 
 Accuracy rules:
-1. Inspect every non-empty class box in every weekday column. Do not omit a box merely because one field is unclear; include it with an empty unclear field and confidence=low.
-2. One class box is one session. The weekday comes from that box's column. Read the exact start and end time printed inside the box and return 24-hour HH:mm values.
-3. A Wk/Week line applies ONLY to the same class box and only when it appears after that box's timing. Expand ranges exactly: Wk2-6,8-12 becomes [2,3,4,5,6,8,9,10,11,12].
-4. If a class box has no Wk/Week line, weekRulePrinted=false and weeks=[]; this means every teaching week. Never copy a neighbouring box's week rule.
-5. Preserve the module code, class type, group if visible, venue, and course title. sessionType should include the class type and group when visible, for example "Tutorial 9" or "Lecture / Studio LE1".
-6. Deduplicate exact overlapping copies across photos, but keep different sessions of the same module when their day or time differs.
-7. Do not invent classes, assignments, examinations, or week rules. Ignore the course-summary table below the weekly grid except when it clearly supplies a course title for an already detected module.
-8. sourcePhoto is the 1-based number of the clearest photo containing that class. notes briefly describe uncertainty; otherwise use an empty string.`;
+1. A class session is every table row that has a Class Type, Day, and Time. Count all such visible rows before extracting them, including the first and last partial rows of every photo. Return that count in rowCount and return exactly one class object per distinct session row.
+2. Blank Course and Title cells are continuation rows. Inherit the most recent non-blank Course and Title above, including across photo boundaries. A first partial row in Photo 2 or 3 normally continues the final course from the preceding photo. If it cannot be linked confidently, still include it with confidence=low and a warning.
+3. Read Day from the Day column and the exact start/end from the Time column. Convert compact values such as 1430-1620 to 14:30 and 16:20. Do not infer timing from row position.
+4. Copy the Venue column faithfully. Prefer the short official venue code before bracketed descriptive text: for example "ABS LT6 [LT6 (Gaia)]" becomes "ABS LT6", "TR+108 [Tutorial Room + 108 (SS)]" becomes "TR+108", and ONLINE remains ONLINE. Do not mix venue text from adjacent rows.
+5. Read teaching weeks only from that row's Remark column. Expand ranges exactly: Wk2-6,8-12 becomes [2,3,4,5,6,8,9,10,11,12]. A printed Wk1-13 means weeks 1 through 13. If no Wk/Week rule is printed for a row, set weekRulePrinted=false and weeks=[]; never copy a neighbouring row's rule.
+6. Preserve Course as module and Title as courseTitle. sessionType combines Class Type and Group, such as "Tutorial 9", "Seminar 5", "Lab FDDC", or "Lecture / Studio LE1".
+7. Deduplicate exact overlapping copies across photos by module, class type/group, day, time, venue, and weeks. Keep different sessions of the same module.
+8. Do not invent, omit, or merge session rows. Ignore AU, status, index number, and other administrative columns. sourcePhoto is the 1-based clearest source. notes briefly describes uncertainty; otherwise use an empty string. Add a warning when rowCount and the number of returned classes differ.`;
 
 module.exports = async function readTimetable(request, response) {
   if (request.method !== 'POST') return send(response, 405, { code: 'METHOD_NOT_ALLOWED', error: 'Use POST' });
@@ -112,7 +114,7 @@ module.exports = async function readTimetable(request, response) {
   const content = [{ type: 'input_text', text: instructions }];
   images.forEach((image, index) => {
     content.push({ type: 'input_text', text: `Photo ${index + 1}` });
-    content.push({ type: 'input_image', image_url: image, detail: 'high' });
+    content.push({ type: 'input_image', image_url: image, detail: 'original' });
   });
 
   try {
@@ -125,13 +127,13 @@ module.exports = async function readTimetable(request, response) {
       body: JSON.stringify({
         model: MODEL,
         store: false,
-        reasoning: { effort: 'low' },
+        reasoning: { effort: 'medium' },
         max_output_tokens: 6000,
         input: [{ role: 'user', content }],
         text: {
           format: {
             type: 'json_schema',
-            name: 'wish_timetable',
+            name: 'registration_timetable',
             strict: true,
             schema: timetableSchema
           }

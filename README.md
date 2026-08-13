@@ -4,9 +4,11 @@ A dependency-free, responsive Progressive Web App for classes, assignments, pers
 
 ## Import a timetable photo
 
-Open **Class schedule** and choose **Import WISH timetable**. On a phone, the image picker opens the photo gallery; on desktop, it opens the file browser. Photos can be added one at a time or selected together, up to three, and removed before scanning.
+Open **Class schedule** and choose **Import registration table**. On a phone, the image picker opens the photo gallery; on desktop, it opens the file browser. Photos can be added one at a time or selected together, up to three, and removed before scanning.
 
-Only the WISH weekly grid containing `TIME/DAY` and the `MON`–`SAT` columns is accepted. Registration tables and other timetable formats are rejected. When securely deployed, the AI reader sends up to three prepared images together to GPT-5.6 Luna and asks for schema-checked class data. It examines each class box for its module/session, venue, timing, and final optional `Wk…` line. A box without a `Wk` line is stored as occurring every teaching week. Detected boxes with unreadable times remain in the review list and must be corrected or removed, so they are not silently omitted.
+The preferred input is the NTU registration table with `Course`, `Title`, `Class Type`, `Group`, `Day`, `Time`, `Venue`, and `Remark` columns. Upload consecutive screenshots in top-to-bottom order. The reader carries blank Course/Title cells down to continuation rows, including across photo boundaries. It counts every row containing Class Type, Day, and Time, then checks that count against the structured result.
+
+When securely deployed, the AI reader sends up to three high-detail prepared images together to GPT-5.6 Luna using original image detail. It reads each row's exact venue and the teaching-week rule from that row's Remark cell. Rows with no printed week rule are treated as every teaching week. Low-confidence or mismatched-count results remain editable in the review list and are never imported automatically.
 
 The original browser OCR remains as a free fallback when the secure server is unavailable or when `index.html` is opened directly from disk.
 
