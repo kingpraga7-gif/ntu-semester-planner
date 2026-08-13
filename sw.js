@@ -1,16 +1,17 @@
-const CACHE = 'ntu-planner-v18';
+const CACHE = 'ntu-planner-v19';
 const ASSETS = [
-  './?release=18',
-  'index.html?v=18',
-  'styles.css?v=18',
-  'calendar-fixes.css?v=18',
-  'photo-import.css?v=18',
-  'multi-photo-import.css?v=18',
-  'week-data.css?v=18',
-  'wish-only.css?v=18',
-  'app.js?v=18',
-  'manifest.webmanifest?v=18',
-  'icon.svg?v=18',
+  './?release=19',
+  'index.html?v=19',
+  'styles.css?v=19',
+  'calendar-fixes.css?v=19',
+  'photo-import.css?v=19',
+  'multi-photo-import.css?v=19',
+  'week-data.css?v=19',
+  'wish-only.css?v=19',
+  'sync.css?v=19',
+  'app.js?v=19',
+  'manifest.webmanifest?v=19',
+  'icon.svg?v=19',
 ];
 
 self.addEventListener('install', event => {

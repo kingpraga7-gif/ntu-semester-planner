@@ -10,10 +10,97 @@ const sample={semester:{name:'AY 2026/27 · Sem 1',start:'2026-08-10',end:'2026-
  {id:'a2',type:'assignment',title:'Case Analysis',module:'AB1201',date:'2026-08-21',endTime:'17:00',reminder:1440},
  {id:'s1',type:'study',title:'Review lecture notes',module:'SC1003',date:'2026-08-11',startTime:'17:00',endTime:'18:30',location:'Lee Wee Nam Library',reminder:10}
 ]};
-const storage={key:'ntu-planner-v1',load(){try{return JSON.parse(localStorage.getItem(this.key))||structuredClone(sample)}catch{return structuredClone(sample)}},save(data){localStorage.setItem(this.key,JSON.stringify(data))}};
+const storage={key:'ntu-planner-v1',exists(){return localStorage.getItem(this.key)!==null},load(){try{return JSON.parse(localStorage.getItem(this.key))||structuredClone(sample)}catch{return structuredClone(sample)}},save(data,upload=true){data.syncMeta={...(data.syncMeta||{}),modifiedAt:new Date().toISOString()};localStorage.setItem(this.key,JSON.stringify(data));if(upload)syncEngine?.queueUpload()}};
 let state=storage.load(),calendarDate=new Date(),selectedTimetablePhotos=[],extractedTimetableClasses=[];
 const AI_ACCESS_STORAGE_KEY='ntu-planner-ai-access-v1';
+const DEVICE_ID_STORAGE_KEY='ntu-planner-device-v1';
+const deviceId=localStorage.getItem(DEVICE_ID_STORAGE_KEY)||uid();
+localStorage.setItem(DEVICE_ID_STORAGE_KEY,deviceId);
 const $=(s)=>document.querySelector(s),$$=(s)=>[...document.querySelectorAll(s)];
+const validPlanner=data=>!!(data&&data.semester&&typeof data.semester==='object'&&Array.isArray(data.items));
+const plannerContents=data=>JSON.stringify({semester:data?.semester||{},items:data?.items||[]});
+
+const syncEngine={
+  client:null,user:null,channel:null,ready:false,timer:null,busy:false,lastCloudUpdate:'',
+  async init(){
+    try{
+      const response=await fetch('/api/sync-config',{cache:'no-store'});
+      if(!response.ok)throw Error('Cloud sync is not configured');
+      const config=await response.json();
+      if(!config.url||!config.key||!window.supabase)throw Error('Cloud sync is not configured');
+      this.client=window.supabase.createClient(config.url,config.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+      const {data}=await this.client.auth.getSession();
+      this.user=data.session?.user||null;
+      this.client.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>this.handleSession(session),0)});
+      if(this.user)await this.connect();else{this.ready=true;renderSyncUI()}
+    }catch(error){this.ready=true;this.error=error.message;renderSyncUI()}
+  },
+  async handleSession(session){
+    const next=session?.user||null;if(next?.id===this.user?.id)return;
+    this.user=next;if(this.user)await this.connect();else{this.unsubscribe();this.ready=true;renderSyncUI()}
+  },
+  async signUp(email,password){
+    if(!this.client)return toast('Cloud sync is still being configured');
+    setSyncBusy(true,'Creating your secure sync account…');
+    const {data,error}=await this.client.auth.signUp({email,password});
+    setSyncBusy(false);if(error)return toast(error.message);
+    if(!data.session){$('#syncStatus').textContent='Check your email and confirm the account, then sign in here.';return toast('Confirmation email sent')}
+    toast('Account created. Connecting your planner…')
+  },
+  async signIn(email,password){
+    if(!this.client)return toast('Cloud sync is still being configured');
+    setSyncBusy(true,'Signing in and checking cloud data…');
+    const {error}=await this.client.auth.signInWithPassword({email,password});
+    if(error){setSyncBusy(false);return toast(error.message)}
+  },
+  async signOut(){if(this.client)await this.client.auth.signOut();this.user=null;this.unsubscribe();renderSyncUI();toast('Signed out. Local data stays on this device')},
+  async connect(){
+    setSyncBusy(false);this.ready=false;renderSyncUI();
+    const {data,error}=await this.client.from('planner_state').select('data,updated_at,device_id').eq('user_id',this.user.id).maybeSingle();
+    if(error){this.ready=true;this.error=error.message;renderSyncUI();return toast('Cloud sync could not connect')}
+    if(data?.data&&validPlanner(data.data)){
+      const contentsDiffer=plannerContents(state)!==plannerContents(data.data);
+      let useCloud=true;
+      if(contentsDiffer){
+        useCloud=confirm('A different planner is already saved in your cloud account.\n\nPress OK to use the cloud planner on this device. This is the normal choice on your phone.\n\nPress Cancel to keep this device\'s planner and replace the cloud copy.');
+      }
+      if(useCloud){
+        if(contentsDiffer)localStorage.setItem(`ntu-planner-before-cloud-${Date.now()}`,JSON.stringify(state));
+        state=data.data;state.syncMeta={...(state.syncMeta||{}),owner:this.user.id,cloudUpdatedAt:data.updated_at};
+        this.lastCloudUpdate=data.updated_at||'';storage.save(state,false);render();toast('Your cloud planner is now on this device');
+      }else{
+        state.syncMeta={...(state.syncMeta||{}),owner:this.user.id};storage.save(state,false);await this.upload(true);toast('This device\'s planner replaced the cloud copy')
+      }
+    }else{
+      state.syncMeta={...(state.syncMeta||{}),owner:this.user.id};storage.save(state,false);await this.upload(true);toast('This device’s planner was uploaded securely')
+    }
+    this.subscribe();this.ready=true;this.error='';renderSyncUI();
+  },
+  subscribe(){
+    this.unsubscribe();
+    this.channel=this.client.channel(`planner-${this.user.id}`).on('postgres_changes',{event:'UPDATE',schema:'public',table:'planner_state',filter:`user_id=eq.${this.user.id}`},payload=>{
+      const row=payload.new;if(!validPlanner(row?.data)||row.device_id===deviceId||row.updated_at===this.lastCloudUpdate)return;
+      state=row.data;state.syncMeta={...(state.syncMeta||{}),owner:this.user.id,cloudUpdatedAt:row.updated_at};this.lastCloudUpdate=row.updated_at;storage.save(state,false);render();toast('Planner updated from your other device')
+    }).subscribe()
+  },
+  unsubscribe(){if(this.channel&&this.client)this.client.removeChannel(this.channel);this.channel=null},
+  queueUpload(){if(!this.user||!this.ready)return;clearTimeout(this.timer);this.timer=setTimeout(()=>this.upload(),700)},
+  async upload(force=false){
+    if(!this.user||this.busy)return;this.busy=true;renderSyncUI();
+    const updatedAt=new Date().toISOString();state.syncMeta={...(state.syncMeta||{}),owner:this.user.id,cloudUpdatedAt:updatedAt};localStorage.setItem(storage.key,JSON.stringify(state));
+    const {error}=await this.client.from('planner_state').upsert({user_id:this.user.id,data:state,updated_at:updatedAt,device_id:deviceId},{onConflict:'user_id'});
+    this.busy=false;if(error){this.error=error.message;if(!force)toast('Saved locally; cloud sync will retry')}else{this.lastCloudUpdate=updatedAt;this.error=''}renderSyncUI()
+  },
+  async syncNow(){if(!this.user)return;await this.upload(true);if(!this.error)toast('Planner synced')}
+};
+
+function setSyncBusy(busy,message=''){['syncSignIn','syncSignUp'].forEach(id=>{if($('#'+id))$('#'+id).disabled=busy});if(message&&$('#syncStatus'))$('#syncStatus').textContent=message}
+function renderSyncUI(){
+  const status=$('#syncStatus'),signedOut=$('#syncSignedOut'),signedIn=$('#syncSignedIn');if(!status)return;
+  signedOut.hidden=!!syncEngine.user;signedIn.hidden=!syncEngine.user;
+  if(syncEngine.user){$('#syncUserEmail').textContent=syncEngine.user.email||'Signed-in account';status.textContent=syncEngine.error?'Saved locally. Cloud connection needs attention.':syncEngine.busy||!syncEngine.ready?'Syncing your planner…':'Cloud sync is on. Changes are shared across your devices.'}
+  else status.textContent=syncEngine.error?'Cloud sync setup is not finished yet.':'Sign in with the same account on your laptop and phone.'
+}
 function localDate(iso){return new Date(iso+'T12:00:00')}
 function sameDate(a,b){return a.toDateString()===b.toDateString()}
 function formatTime(t){if(!t)return'';const [h,m]=t.split(':');return new Date(2000,0,1,+h,+m).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
@@ -29,7 +116,7 @@ function renderToday(){const d=new Date(),items=state.items.filter(i=>occursOn(i
 function renderAssignments(){const items=state.items.filter(i=>i.type==='assignment').sort((a,b)=>a.date.localeCompare(b.date));$('#assignmentList').innerHTML=items.length?items.map(i=>`<article class="assignment-card" data-id="${i.id}"><span class="module">${esc(i.module||'GENERAL')}</span><h3>${esc(i.title)}</h3><footer><span>${localDate(i.date).toLocaleDateString('en-SG',{weekday:'short',day:'numeric',month:'short'})}</span><span>${formatTime(i.endTime)}</span></footer></article>`).join(''):'<div class="empty panel">No assignments yet.</div>'}
 function renderSchedule(){const order=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];const items=state.items.filter(i=>i.type==='class').sort((a,b)=>order.indexOf(a.day)-order.indexOf(b.day)||a.startTime.localeCompare(b.startTime));$('#scheduleList').innerHTML=items.map(i=>`<div class="schedule-row" data-id="${i.id}"><strong>${i.day}</strong><div><strong>${formatTime(i.startTime)}</strong><small>${formatTime(i.endTime)}</small></div><div><strong>${esc(i.module)} · ${esc(i.title)}</strong><small>${esc(i.location||'Location not set')} · ${esc(formatTeachingWeeks(i.weeks))} · ${i.reminder} min reminder</small></div>${i.location?`<button class="location-button" data-location="${esc(i.location)}">Navigate ↗</button>`:''}</div>`).join('')||'<div class="empty panel">No classes yet.</div>'}
 function renderCalendar(){const y=calendarDate.getFullYear(),m=calendarDate.getMonth();$('#calendarMonthTitle').textContent=calendarDate.toLocaleDateString('en',{month:'long',year:'numeric'});const first=new Date(y,m,1),offset=(first.getDay()+6)%7,start=new Date(y,m,1-offset);let html='';for(let n=0;n<42;n++){const d=new Date(start);d.setDate(start.getDate()+n);const items=state.items.filter(i=>occursOn(i,d)).sort((a,b)=>(a.startTime||a.endTime||'').localeCompare(b.startTime||b.endTime||''));html+=`<div class="calendar-day ${d.getMonth()!==m?'muted':''} ${sameDate(d,new Date())?'today':''} ${items.length?'has-events':'no-events'}" data-date="${d.toISOString().slice(0,10)}"><div class="calendar-date"><span class="day-number">${d.getDate()}</span><span class="mobile-date-label">${d.toLocaleDateString('en',{weekday:'short',month:'short'})}</span></div><div class="day-events">${items.slice(0,4).map(i=>`<div class="calendar-event ${i.type}" data-id="${i.id}"><b>${esc(i.module||labelType(i.type))}</b><span>${i.startTime?formatTime(i.startTime)+' · ':''}${esc(i.title)}</span></div>`).join('')}${items.length>4?`<small class="more-events">+${items.length-4} more</small>`:''}</div></div>`}$('#calendarGrid').innerHTML=html}
-function renderSettings(){const f=$('#semesterForm');Object.entries(state.semester).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v||''});const access=$('#aiAccessCode'),saved=localStorage.getItem(AI_ACCESS_STORAGE_KEY)||'';if(access&&!access.value)access.value=saved;if($('#aiAccessStatus'))$('#aiAccessStatus').textContent=saved?'Private access code saved on this device. The OpenAI key remains on the server.':'Add the private planner access code after deployment. Never enter an OpenAI API key here.'}
+function renderSettings(){const f=$('#semesterForm');Object.entries(state.semester).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v||''});const access=$('#aiAccessCode'),saved=localStorage.getItem(AI_ACCESS_STORAGE_KEY)||'';if(access&&!access.value)access.value=saved;if($('#aiAccessStatus'))$('#aiAccessStatus').textContent=saved?'Private access code saved on this device. The OpenAI key remains on the server.':'Add the private planner access code after deployment. Never enter an OpenAI API key here.';renderSyncUI()}
 function switchView(view){$$('.view').forEach(v=>v.classList.toggle('active',v.id===view+'View'));$$('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.view===view));$('#pageTitle').textContent={today:'Good evening 👋',calendar:'Your semester',assignments:'Stay ahead',schedule:'Weekly rhythm',settings:'Make it yours'}[view];$('.sidebar').classList.remove('open')}
 function ensureClassWeeksField(){const f=$('#itemForm');if(f.elements.weeks)return;const label=document.createElement('label');label.id='classWeeksField';label.innerHTML='Teaching weeks <input name="weeks" placeholder="e.g. 2-6, 8-12 (blank = every week)">';f.elements.reminder.closest('label').before(label);f.elements.type.addEventListener('change',()=>label.hidden=f.elements.type.value!=='class')}
 function openDialog(item={},preset){const f=$('#itemForm');ensureClassWeeksField();f.reset();f.elements.id.value=item.id||'';f.elements.type.value=item.type||preset||'event';f.elements.title.value=item.title||'';f.elements.module.value=item.module||'';f.elements.date.value=item.date||todayISO();f.elements.day.value=item.day||DAY_NAMES[new Date().getDay()];f.elements.startTime.value=item.startTime||'';f.elements.endTime.value=item.endTime||'';f.elements.location.value=item.location||'';f.elements.weeks.value=parseTeachingWeeks(item.weeks).join(',');f.elements.reminder.value=String(item.reminder??30);$('#classWeeksField').hidden=f.elements.type.value!=='class';$('#dialogTitle').textContent=item.id?'Edit item':'Add item';$('#deleteItem').style.visibility=item.id?'visible':'hidden';$('#itemDialog').showModal()}
@@ -135,10 +222,13 @@ $('#addButton').onclick=()=>openDialog();$('#mobileMenu').onclick=()=>$('.sideba
 $('#semesterForm').onsubmit=e=>{e.preventDefault();const semester=Object.fromEntries(new FormData(e.target));if(localDate(semester.start).getDay()!==1)return toast('Teaching Week 1 must start on a Monday');state.semester=semester;storage.save(state);render();toast('Semester dates updated')};
 function erasePlannerItems(kind){const labels={classes:'all class timetable data',personal:'all personal events and study blocks',assignments:'all assignments and deadlines'},label=labels[kind];if(!confirm(`Erase ${label}? This cannot be undone unless you exported a backup.`))return;const before=state.items.length;state.items=state.items.filter(item=>kind==='classes'?item.type!=='class':kind==='assignments'?item.type!=='assignment':!['event','study'].includes(item.type));storage.save(state);render();toast(`${before-state.items.length} item${before-state.items.length===1?'':'s'} erased`)}
 $('#eraseClasses').onclick=()=>erasePlannerItems('classes');$('#erasePersonal').onclick=()=>erasePlannerItems('personal');$('#eraseAssignments').onclick=()=>erasePlannerItems('assignments');
+$('#syncSignUp').onclick=()=>{const email=$('#syncEmail').value.trim(),password=$('#syncPassword').value;if(!email||password.length<8)return toast('Enter your email and a password of at least 8 characters');syncEngine.signUp(email,password)};
+$('#syncSignIn').onclick=()=>{const email=$('#syncEmail').value.trim(),password=$('#syncPassword').value;if(!email||!password)return toast('Enter your sync email and password');syncEngine.signIn(email,password)};
+$('#syncNow').onclick=()=>syncEngine.syncNow();$('#syncSignOut').onclick=()=>syncEngine.signOut();
 $('#saveAiAccess').onclick=()=>{const value=$('#aiAccessCode').value.trim();if(!value){localStorage.removeItem(AI_ACCESS_STORAGE_KEY);renderSettings();return toast('Saved access code removed')}localStorage.setItem(AI_ACCESS_STORAGE_KEY,value);renderSettings();toast('Private planner access code saved on this device')};
 $('#prevMonth').onclick=()=>{calendarDate.setMonth(calendarDate.getMonth()-1);renderCalendar()};$('#nextMonth').onclick=()=>{calendarDate.setMonth(calendarDate.getMonth()+1);renderCalendar()};$('#todayMonth').onclick=()=>{calendarDate=new Date();renderCalendar()};
 $('#enableNotifications').onclick=async()=>{if(!('Notification'in window))return toast('Notifications are not supported in this browser');const p=await Notification.requestPermission();toast(p==='granted'?'Notifications enabled':'Notification permission was not granted');$('#notificationDot').style.display=p==='granted'?'block':'none'};
 $('#exportData').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='ntu-planner-backup.json';a.click();URL.revokeObjectURL(a.href)};
 $('#importData').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!data.semester||!Array.isArray(data.items))throw Error();state=data;storage.save(state);render();toast('Planner data imported')}catch{toast('That backup file is not valid')}};
 $('#photoImportButton').onclick=openPhotoImport;$('#closePhotoImport').onclick=$('#cancelPhotoImport').onclick=closePhotoImport;$('#photoImportDialog').addEventListener('click',e=>{if(e.target===$('#photoImportDialog'))closePhotoImport()});$('#timetablePhoto').onchange=e=>chooseTimetablePhotos(e.target.files);$('#changePhoto').onclick=()=>$('#timetablePhoto').click();$('#photoPreviews').onclick=e=>{const remove=e.target.closest('.remove-photo');if(!remove)return;selectedTimetablePhotos.splice(+remove.dataset.photoIndex,1);renderPhotoSelection()};$('#analysePhoto').onclick=analyseTimetablePhoto;$('#addExtractedClass').onclick=()=>{extractedTimetableClasses.push({id:uid(),module:'',title:'',day:'Monday',startTime:'',endTime:'',location:'',reminder:30});renderExtracted()};$('#extractedClasses').onclick=e=>{const button=e.target.closest('.remove-extracted');if(!button)return;const row=button.closest('.ocr-class-row');extractedTimetableClasses=extractedTimetableClasses.filter(i=>i.id!==row.dataset.importId);row.remove();if(!$('#extractedClasses').children.length)renderExtracted()};$('#replaceClasses').onclick=replaceClassesFromPhoto;
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=18').catch(()=>{});render();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=19').catch(()=>{});render();syncEngine.init();

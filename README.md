@@ -40,9 +40,18 @@ python -m http.server 8080
 
 Then open `http://localhost:8080`.
 
-## Current storage and future sync
+## Cloud sync setup
 
-The MVP saves all data in browser `localStorage` and supports JSON export/import. `app.js` isolates persistence in a `storage` object so it can later be replaced by Supabase Auth + Postgres for cross-device syncing while keeping the UI unchanged. Supabase and static hosting such as Vercel both have free tiers suitable for personal use.
+The planner keeps a local copy for fast loading and can securely sync the full planner between a laptop and phone with Supabase email/password sign-in. Timetable source photos and the private AI-reader access code are not synced.
+
+1. Create a Supabase project and open its SQL editor.
+2. Run `supabase-schema.sql`. It creates the planner table, enables Row Level Security, and restricts each account to its own row.
+3. In Vercel project settings, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the Supabase project API settings. An older `SUPABASE_ANON_KEY` also works.
+4. Redeploy the project.
+5. In the deployed planner, open **Settings → Cloud sync**. Create an account on the laptop first so its existing planner becomes the cloud copy. Confirm the email if requested.
+6. Sign in with the same email and password on the phone. When asked which planner to use, choose the cloud planner.
+
+The browser still stores a local copy and JSON export/import remains available as a separate backup. If a device and the cloud contain different planner data at sign-in, the app asks which copy to keep and saves an internal pre-merge backup before downloading the cloud copy.
 
 ## NTU Omnibus limitation
 
