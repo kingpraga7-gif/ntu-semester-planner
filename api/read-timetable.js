@@ -155,6 +155,15 @@ module.exports = async function readTimetable(request, response) {
     let parsed;
     try { parsed = JSON.parse(text); } catch { return send(response, 502, { code: 'BAD_RESULT', error: 'The AI reader returned an unreadable result' }); }
 
+    // A continuation row at a photo boundary can be extracted correctly even when
+    // the model's separate visual counter overlooks it. Complete structured class
+    // objects are the stronger signal in that direction. Keep a larger visual count
+    // so genuinely missing classes still trigger the review warning in the client.
+    if (parsed.isRegistrationTable && Array.isArray(parsed.classes) && parsed.classes.length > parsed.rowCount) {
+      parsed.rowCount = parsed.classes.length;
+      parsed.warnings = (parsed.warnings || []).filter(warning => !/row.?count|count.*class|class.*count/i.test(warning));
+    }
+
     return send(response, 200, {
       ...parsed,
       reader: MODEL,
