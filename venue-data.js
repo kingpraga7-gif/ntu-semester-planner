@@ -1,6 +1,6 @@
 (function(){
   const venues=[];
-  const add=(area,facility,address,capacity,options={})=>venues.push({id:`v${venues.length+1}`,area,facility,address,capacity,verified:options.verified!==false,aliases:options.aliases||[],note:options.note||'',mapQuery:options.mapQuery||`${facility}, ${area}, Nanyang Technological University, Singapore`,source:options.source||'NTU Facilities Booking System'});
+  const add=(area,facility,address,capacity,options={})=>venues.push({id:`v${venues.length+1}`,area,facility,address,capacity,verified:options.verified!==false,aliases:options.aliases||[],note:options.note||'',mapQuery:options.mapQuery||`${facility}, ${area}, Nanyang Technological University, Singapore`,source:options.source||'NTU Facilities Booking System',sourceUrl:options.sourceUrl||''});
   const pad=n=>String(n).padStart(2,'0');
 
   [
@@ -51,6 +51,7 @@
   for(let n=1;n<=8;n++)add('NBS',`S4-CL${n}`,`S4-B1${n<=4?'B':'C'}-${[22,23,24,25,38,39,40,41][n-1]}`,25,{aliases:[`Communication Lab ${n}`],mapQuery:'Nanyang Business School, NTU, Singapore'});
 
   add('SCSE','HWLAB2','Block N4, Level 1 - follow current SCSE directory signs',null,{aliases:['Hardware Lab 2'],verified:false,note:'General building and level are known, but the exact official room code still needs verification.',mapQuery:'School of Computer Science and Engineering, NTU, Singapore',source:'NTU campus directory; exact room pending verification'});
+  add('Research Techno Plaza','RTP 02-11B','Research Techno Plaza, Level 2, Room 11B',null,{aliases:['RTP02-11B','RTP-02-11B'],verified:false,note:'The official NTU directions confirm the Research Techno Plaza building, but the exact Room 11B entrance still needs an on-site photo or current directory confirmation.',mapQuery:'Research Techno Plaza, Nanyang Technological University, Singapore',source:'NTU Research Techno Plaza directions; exact room pending verification',sourceUrl:'https://www.ntu.edu.sg/ortds/contact-us/directions'});
   add('Online','ONLINE','Online class - no campus room',null,{aliases:['VIRTUAL'],mapQuery:'',source:'Timetable venue'});
 
   window.NTU_VENUES=venues;
