@@ -18,6 +18,10 @@ Imported week rules such as `Wk2-6,8-12` are stored with each class. Before repl
 
 Under **Settings → Erase data**, class timetable data, personal events/study blocks, and assignments/deadlines each have their own separate erase action.
 
+## Calendar controls
+
+Tapping a date opens a read-only day overview instead of the item form. The overview shows that day's classes, assignments, study blocks and personal events in time order. Select **Edit day** to reveal **Add**, **Edit** and **Remove** controls. A course card remains directly selectable, so tapping the course itself opens that recurring course for editing. Calendar dates use the device's local timezone so the selected day does not shift on phones in Singapore.
+
 ## Campus locations
 
 The **Campus locations** screen provides an offline-searchable directory of common North Spine, South Spine, The Hive, The Arc, NBS and SCSE teaching venues. Timetable venue strings are matched automatically, including bracketed registration-table forms such as `LT19 [LT19 (N2)]`, `LHN-TR+27`, `LHS-TR+38`, `ABS LT6`, `S4-CL4` and `TR+108`.
