@@ -22,7 +22,7 @@ Under **Settings → Erase data**, class timetable data, personal events/study b
 
 The **Campus locations** screen provides an offline-searchable directory of common North Spine, South Spine, The Hive, The Arc, NBS and SCSE teaching venues. Timetable venue strings are matched automatically, including bracketed registration-table forms such as `LT19 [LT19 (N2)]`, `LHN-TR+27`, `LHS-TR+38`, `ABS LT6`, `S4-CL4` and `TR+108`.
 
-Selecting **Find room** opens a phone-friendly guide containing the official room code, level or basement, building, capacity, an official NTU facilities link, a live image search and free Google Maps directions to the building. The image search is linked rather than copied into the app because third-party images can be outdated or copyrighted. `HWLAB2` is deliberately marked **Needs verification** because only its general SCSE building and level could be corroborated; campus signs remain the authority.
+Selecting **Find room** opens a phone-friendly guide containing a room-specific NTU record with only the selected venue's official code, level or basement, building and capacity, plus a live image search and free Google Maps directions. It does not send the student to the full facilities directory. The image search is linked rather than copied into the app because third-party images can be outdated or copyrighted. `HWLAB2` is deliberately marked **Needs verification** because only its general SCSE building and level could be corroborated; campus signs remain the authority.
 
 The directory itself requires no paid API and works offline after the PWA assets have been cached. Map directions, live photos and official-source links require an internet connection.
 
