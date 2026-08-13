@@ -1,0 +1,2 @@
+.ocr-class-row:has(input:invalid){border-color:#d99c63;background:#fff9ef}
+.ocr-class-row:has(input:invalid)::before{content:"Check this box";grid-column:1/-1;color:#a45c21;font-size:11px;font-weight:800}

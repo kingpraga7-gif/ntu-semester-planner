@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#12372a" />
+  <meta name="description" content="A calm semester planner for NTU students." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="calendar-fixes.css" />
+  <link rel="stylesheet" href="photo-import.css" />
+  <link rel="stylesheet" href="multi-photo-import.css" />
+  <link rel="stylesheet" href="week-data.css" />
+  <link rel="stylesheet" href="wish-only.css" />
+  <title>NTU Semester Planner</title>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Planner home"><span class="brand-mark">N</span><span>NTU Planner</span></a>
+      <nav id="nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="today"><span>⌂</span>Today</button>
+        <button class="nav-item" data-view="calendar"><span>▦</span>Calendar</button>
+        <button class="nav-item" data-view="assignments"><span>✓</span>Assignments <b id="assignmentBadge">0</b></button>
+        <button class="nav-item" data-view="schedule"><span>◷</span>Class schedule</button>
+        <button class="nav-item" data-view="settings"><span>⚙</span>Settings</button>
+      </nav>
+      <div class="semester-card">
+        <small>CURRENT SEMESTER</small>
+        <strong id="semesterLabel">AY 2026/27 · Sem 1</strong>
+        <div class="progress"><i id="semesterProgress"></i></div>
+        <span id="weekLabel">Teaching week 1</span>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <button id="mobileMenu" class="icon-button mobile-only" aria-label="Open menu">☰</button>
+        <div><p id="eyebrow">TUESDAY, 11 AUGUST</p><h1 id="pageTitle">Good evening 👋</h1></div>
+        <button id="notificationButton" class="icon-button" title="Reminder status">♢<span id="notificationDot"></span></button>
+        <button id="addButton" class="primary">＋ Add item</button>
+      </header>
+
+      <section id="todayView" class="view active">
+        <div class="hero">
+          <div><span class="pill">TEACHING WEEK <b id="heroWeek">1</b></span><h2>Your day, at a glance.</h2><p id="heroSummary">Loading your schedule…</p></div>
+          <div class="date-tile"><b id="dateDay">11</b><span id="dateMonth">AUG</span></div>
+        </div>
+        <div class="dashboard-grid">
+          <section class="panel span-2"><div class="panel-head"><div><p class="kicker">TODAY'S TIMELINE</p><h3 id="timelineTitle">Tuesday</h3></div><button class="text-button" data-go="calendar">Full calendar →</button></div><div id="timeline" class="timeline"></div></section>
+          <section class="panel"><div class="panel-head"><div><p class="kicker">COMING UP</p><h3>Deadlines</h3></div><button class="text-button" data-go="assignments">View all →</button></div><div id="deadlineList"></div></section>
+        </div>
+      </section>
+
+      <section id="calendarView" class="view">
+        <div class="section-title"><div><p class="kicker">SEMESTER CALENDAR</p><h2 id="calendarMonthTitle">August 2026</h2></div><div class="segmented"><button id="prevMonth">‹</button><button id="todayMonth">Today</button><button id="nextMonth">›</button></div></div>
+        <div class="panel calendar-panel"><div class="weekdays"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div><div id="calendarGrid" class="calendar-grid"></div></div>
+      </section>
+
+      <section id="assignmentsView" class="view"><div class="section-title"><div><p class="kicker">KEEP ON TRACK</p><h2>Assignments</h2></div><button class="primary" data-add-type="assignment">＋ Add assignment</button></div><div id="assignmentList" class="cards"></div></section>
+
+      <section id="scheduleView" class="view"><div class="section-title"><div><p class="kicker">REPEATS EACH TEACHING WEEK</p><h2>Class schedule</h2></div><div class="schedule-actions"><button id="photoImportButton" class="secondary">▧ Import WISH timetable</button><button class="primary" data-add-type="class">＋ Add class</button></div></div><div class="notice">The reader accepts only the WISH weekly timetable grid with TIME/DAY and weekday columns. When the secure AI reader is enabled, prepared photos are sent to OpenAI for analysis. Registration tables and other formats are not accepted.</div><div id="scheduleList" class="schedule-list"></div></section>
+
+      <section id="settingsView" class="view"><div class="section-title"><div><p class="kicker">YOUR PLANNER</p><h2>Settings</h2></div></div><div class="settings-grid">
+        <form id="semesterForm" class="panel form-panel"><h3>Semester dates</h3><label>Semester name<input name="name" required /></label><div class="form-row"><label>Teaching Week 1 starts<input name="start" type="date" required /><small>Choose the Monday of Week 1.</small></label><label>Last teaching day<input name="end" type="date" required /></label></div><div class="form-row"><label>Recess begins<input name="recessStart" type="date" /></label><label>Recess ends<input name="recessEnd" type="date" /></label></div><button class="primary" type="submit">Save semester</button></form>
+        <div class="panel form-panel"><h3>AI timetable reader</h3><p>The paid reader works after the app is securely deployed. Enter the private access code created for your planner—not your OpenAI API key.</p><label>Private planner access code<input id="aiAccessCode" type="password" autocomplete="off" placeholder="Enter access code" /></label><button id="saveAiAccess" class="secondary" type="button">Save access code on this device</button><p id="aiAccessStatus" class="fine-print">Your OpenAI API key must only be stored in the hosting service.</p><hr/><h3>Notifications & sync</h3><p>Browser reminders work while this app is installed and permitted. Reliable background push across devices will be enabled when you connect the optional Supabase sync service.</p><button id="enableNotifications" class="secondary">Enable browser notifications</button><hr/><h4>Data backup</h4><div class="button-row"><button id="exportData" class="secondary">Export data</button><label class="secondary file-label">Import data<input id="importData" type="file" accept="application/json" /></label></div><p class="fine-print">Your data currently stays in this browser. The storage adapter in <code>app.js</code> can be replaced with Supabase without changing the screens.</p><hr/><h4>Erase data</h4><p>Erase classes, personal plans, or assignments separately.</p><div class="erase-actions"><button id="eraseClasses" class="danger" type="button">Erase class timetable</button><button id="erasePersonal" class="danger" type="button">Erase personal events & study blocks</button><button id="eraseAssignments" class="danger" type="button">Erase all assignments</button></div></div>
+      </div></section>
+    </main>
+  </div>
+
+  <dialog id="itemDialog"><form id="itemForm" method="dialog"><div class="dialog-head"><div><p class="kicker">PLAN YOUR SEMESTER</p><h2 id="dialogTitle">Add item</h2></div><button id="closeDialog" class="close" type="button" aria-label="Close">×</button></div><input type="hidden" name="id"/><label>Type<select name="type"><option value="event">Personal event</option><option value="study">Study block</option><option value="assignment">Assignment / homework</option><option value="class">Recurring class</option></select></label><label>Title<input name="title" required placeholder="e.g. Study: Accounting tutorial" /></label><label>Module / category<input name="module" placeholder="e.g. SC1003" /></label><div class="form-row"><label>Date<input name="date" type="date" required /></label><label>Day of week<select name="day"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></label></div><div class="form-row"><label>Start time<input name="startTime" type="time" /></label><label>End / due time<input name="endTime" type="time" /></label></div><label>Location<input name="location" placeholder="e.g. The Hive, TR+14" /></label><label>Reminder<select name="reminder"><option value="0">At time</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option><option value="10080">1 week before</option></select></label><div class="dialog-actions"><button id="deleteItem" class="danger" type="button">Delete</button><span></span><button id="cancelDialog" class="secondary" type="button">Cancel</button><button id="saveItem" class="primary" type="submit" value="default">Save item</button></div></form></dialog>
+  <dialog id="photoImportDialog" class="wide-dialog"><div class="import-shell"><div class="dialog-head"><div><p class="kicker">PHOTOS TO TIMETABLE</p><h2>Import class schedule</h2></div><button id="closePhotoImport" class="close" type="button" aria-label="Close photo import">×</button></div><div class="import-steps"><div class="import-step active"><b>1</b><span>Choose photos</span></div><i></i><div class="import-step"><b>2</b><span>Review classes</span></div><i></i><div class="import-step"><b>3</b><span>Replace schedule</span></div></div><label id="photoDropZone" class="photo-drop"><input id="timetablePhoto" type="file" accept="image/*" multiple /><span class="upload-icon">▧</span><strong>Choose 1–3 timetable photos</strong><small>Select one full WISH grid or overlapping WISH screenshots</small></label><div id="photoPreviewWrap" class="photo-preview-wrap" hidden><div id="photoPreviews" class="photo-previews"></div><div><strong id="photoName"></strong><small>Photos are prepared on this device. If AI is enabled, they are sent securely to OpenAI for timetable analysis.</small><button id="changePhoto" class="text-button" type="button">Choose different photos</button></div></div><div class="ocr-controls"><button id="analysePhoto" class="primary" type="button" disabled>Read timetable photos</button><div id="ocrStatus" class="ocr-status" aria-live="polite">Choose up to three clear screenshots to begin.</div></div><div id="ocrProgress" class="ocr-progress" hidden><i></i></div><section id="extractedSection" hidden><div class="review-head"><div><p class="kicker">CHECK BEFORE IMPORTING</p><h3>Class sessions found</h3></div><button id="addExtractedClass" class="secondary" type="button">＋ Add missing class</button></div><p class="review-help">Overlapping screenshots are automatically deduplicated. Check the module, day, times, and location before replacing your timetable.</p><div id="extractedClasses" class="extracted-classes"></div><details><summary>View text read from photos</summary><textarea id="ocrRawText" rows="7" readonly></textarea></details><div class="replace-warning"><b>What will change?</b><span>Existing classes will be removed and replaced with the reviewed classes above. Assignments, study blocks, and personal events will not be deleted.</span></div><div class="dialog-actions"><span></span><button id="cancelPhotoImport" class="secondary" type="button">Cancel</button><button id="replaceClasses" class="primary" type="button">Replace classes only</button></div></section></div></dialog>
+  <div id="toast" role="status"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>

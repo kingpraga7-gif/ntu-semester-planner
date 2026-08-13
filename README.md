@@ -1,0 +1,47 @@
+# NTU Semester Planner MVP
+
+A dependency-free, responsive Progressive Web App for classes, assignments, personal events, study blocks, reminders and campus navigation.
+
+## Import a timetable photo
+
+Open **Class schedule** and choose **Import WISH timetable**. On a phone, the image picker opens the photo gallery; on desktop, it opens the file browser. Photos can be added one at a time or selected together, up to three, and removed before scanning.
+
+Only the WISH weekly grid containing `TIME/DAY` and the `MON`–`SAT` columns is accepted. Registration tables and other timetable formats are rejected. When securely deployed, the AI reader sends up to three prepared images together to GPT-5.6 Luna and asks for schema-checked class data. It examines each class box for its module/session, venue, timing, and final optional `Wk…` line. A box without a `Wk` line is stored as occurring every teaching week. Detected boxes with unreadable times remain in the review list and must be corrected or removed, so they are not silently omitted.
+
+The original browser OCR remains as a free fallback when the secure server is unavailable or when `index.html` is opened directly from disk.
+
+Always check the editable review screen before importing because image quality can vary. Selecting **Replace classes only** deletes the previous recurring classes and adds the reviewed ones. Assignments, study blocks, and personal events are preserved.
+
+Imported week rules such as `Wk2-6,8-12` are stored with each class. Before replacement, the app asks for the Monday of Teaching Week 1 and uses it to map those week numbers to calendar dates. Recess dates are excluded without advancing the teaching-week number.
+
+Under **Settings → Erase data**, class timetable data, personal events/study blocks, and assignments/deadlines each have their own separate erase action.
+
+## Secure AI reader setup
+
+The AI endpoint is implemented in `api/read-timetable.js`. The OpenAI API key is read only from the server environment and is never placed in the browser files.
+
+1. Deploy this folder as a Vercel project.
+2. In the Vercel project settings, add `OPENAI_API_KEY` using the API key from the paid OpenAI Platform account.
+3. Add `PLANNER_ACCESS_CODE` using a long private code of your choice. This is not the OpenAI key.
+4. Optionally leave `OPENAI_TIMETABLE_MODEL` unset; it defaults to `gpt-5.6-luna`.
+5. Redeploy, open the deployed planner, and enter the same private planner access code under **Settings → AI timetable reader** on each device.
+
+Do not commit a `.env` file, paste the OpenAI API key into `app.js`, or enter the OpenAI key in the planner UI. Set a low monthly project budget or spend alert in the OpenAI Platform as an additional safeguard.
+
+## Run it
+
+Opening `index.html` works for most features. PWA installation and notification support require a local web server. From this folder run:
+
+```powershell
+python -m http.server 8080
+```
+
+Then open `http://localhost:8080`.
+
+## Current storage and future sync
+
+The MVP saves all data in browser `localStorage` and supports JSON export/import. `app.js` isolates persistence in a `storage` object so it can later be replaced by Supabase Auth + Postgres for cross-device syncing while keeping the UI unchanged. Supabase and static hosting such as Vercel both have free tiers suitable for personal use.
+
+## NTU Omnibus limitation
+
+No undocumented Omnibus deep link is invented here. The navigation button uses Google Maps directions with the class location as its destination. If NTU publishes a supported Omnibus URL scheme or universal-link format, configure it in `getNavigationUrl()` in `app.js`; the app is prepared to prefer that URL and retain the map fallback.
