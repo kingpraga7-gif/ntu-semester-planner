@@ -71,6 +71,8 @@ The **To-do list** screen provides a quick task-and-date form, Open/Today/Comple
 
 The calendar uses a consistent colour key on desktop and phone: green for classes, coral for assignments, gold for study blocks, purple for personal events and blue for to-do tasks.
 
+For dated items such as assignments, to-do tasks, study blocks and personal events, the editor calculates the weekday automatically from the selected date and no longer asks for a separate day. The main Add item button also follows the current section, so adding from Assignments reliably creates an assignment and returns it to the Assignments list.
+
 ## NTU Omnibus limitation
 
 No undocumented Omnibus deep link is invented here. The navigation button uses Google Maps directions with the class location as its destination. If NTU publishes a supported Omnibus URL scheme or universal-link format, configure it in `getNavigationUrl()` in `app.js`; the app is prepared to prefer that URL and retain the map fallback.
