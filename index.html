@@ -5,16 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#12372a" />
   <meta name="description" content="A calm semester planner for NTU students." />
-  <link rel="manifest" href="manifest.webmanifest?v=23" />
-  <link rel="stylesheet" href="styles.css?v=23" />
-  <link rel="stylesheet" href="calendar-fixes.css?v=23" />
-  <link rel="stylesheet" href="photo-import.css?v=23" />
-  <link rel="stylesheet" href="multi-photo-import.css?v=23" />
-  <link rel="stylesheet" href="week-data.css?v=23" />
-  <link rel="stylesheet" href="wish-only.css?v=23" />
-  <link rel="stylesheet" href="sync.css?v=23" />
-  <link rel="stylesheet" href="venue-guide.css?v=23" />
-  <link rel="stylesheet" href="day-overview.css?v=23" />
+  <link rel="manifest" href="manifest.webmanifest?v=24" />
+  <link rel="stylesheet" href="styles.css?v=24" />
+  <link rel="stylesheet" href="calendar-fixes.css?v=24" />
+  <link rel="stylesheet" href="photo-import.css?v=24" />
+  <link rel="stylesheet" href="multi-photo-import.css?v=24" />
+  <link rel="stylesheet" href="week-data.css?v=24" />
+  <link rel="stylesheet" href="wish-only.css?v=24" />
+  <link rel="stylesheet" href="sync.css?v=24" />
+  <link rel="stylesheet" href="venue-guide.css?v=24" />
+  <link rel="stylesheet" href="day-overview.css?v=24" />
+  <link rel="stylesheet" href="todo.css?v=24" />
   <title>NTU Semester Planner</title>
 </head>
 <body>
@@ -24,6 +25,7 @@
       <nav id="nav" aria-label="Main navigation">
         <button class="nav-item active" data-view="today"><span>⌂</span>Today</button>
         <button class="nav-item" data-view="calendar"><span>▦</span>Calendar</button>
+        <button class="nav-item" data-view="todos"><span>☑</span>To-do list <b id="todoBadge">0</b></button>
         <button class="nav-item" data-view="assignments"><span>✓</span>Assignments <b id="assignmentBadge">0</b></button>
         <button class="nav-item" data-view="schedule"><span>◷</span>Class schedule</button>
         <button class="nav-item" data-view="locations"><span>⌖</span>Campus locations</button>
@@ -53,6 +55,7 @@
         <div class="dashboard-grid">
           <section class="panel span-2"><div class="panel-head"><div><p class="kicker">TODAY'S TIMELINE</p><h3 id="timelineTitle">Tuesday</h3></div><button class="text-button" data-go="calendar">Full calendar →</button></div><div id="timeline" class="timeline"></div></section>
           <section class="panel"><div class="panel-head"><div><p class="kicker">COMING UP</p><h3>Deadlines</h3></div><button class="text-button" data-go="assignments">View all →</button></div><div id="deadlineList"></div></section>
+          <section class="panel today-todo-panel"><div class="panel-head"><div><p class="kicker">SMALL WINS</p><h3>Today's checklist</h3></div><button class="text-button" data-go="todos">Open list →</button></div><div id="todayTodoList" class="todo-list compact"></div></section>
         </div>
       </section>
 
@@ -60,6 +63,8 @@
         <div class="section-title"><div><p class="kicker">SEMESTER CALENDAR</p><h2 id="calendarMonthTitle">August 2026</h2></div><div class="segmented"><button id="prevMonth">‹</button><button id="todayMonth">Today</button><button id="nextMonth">›</button></div></div>
         <div class="panel calendar-panel"><div class="weekdays"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div><div id="calendarGrid" class="calendar-grid"></div></div>
       </section>
+
+      <section id="todosView" class="view"><div class="section-title todo-title-row"><div><p class="kicker">ONE THING AT A TIME</p><h2>To-do list</h2><p id="todoProgressText" class="todo-progress-text">Add your first task for today.</p></div><button id="clearCompletedTodos" class="secondary" type="button">Clear completed</button></div><form id="todoQuickForm" class="panel todo-quick-form"><label class="todo-task-field">Task<input id="todoTitle" name="title" required maxlength="160" autocomplete="off" placeholder="What needs to get done?" /></label><label>For which day?<input id="todoDate" name="date" type="date" required /></label><button class="primary" type="submit">＋ Add task</button></form><div id="todoFilters" class="todo-filters" aria-label="Filter tasks"><button class="active" type="button" data-todo-filter="open">Open</button><button type="button" data-todo-filter="today">Today</button><button type="button" data-todo-filter="completed">Completed</button><button type="button" data-todo-filter="all">All</button></div><div id="todoList" class="todo-list full" aria-live="polite"></div></section>
 
       <section id="assignmentsView" class="view"><div class="section-title"><div><p class="kicker">KEEP ON TRACK</p><h2>Assignments</h2></div><button class="primary" data-add-type="assignment">＋ Add assignment</button></div><div id="assignmentList" class="cards"></div></section>
 
@@ -75,13 +80,13 @@
   </div>
 
   <dialog id="dayOverviewDialog" class="day-overview-dialog"><div id="dayOverviewContent"></div></dialog>
-  <dialog id="itemDialog"><form id="itemForm" method="dialog"><div class="dialog-head"><div><p class="kicker">PLAN YOUR SEMESTER</p><h2 id="dialogTitle">Add item</h2></div><button id="closeDialog" class="close" type="button" aria-label="Close">×</button></div><input type="hidden" name="id"/><label>Type<select name="type"><option value="event">Personal event</option><option value="study">Study block</option><option value="assignment">Assignment / homework</option><option value="class">Recurring class</option></select></label><label>Title<input name="title" required placeholder="e.g. Study: Accounting tutorial" /></label><label>Module / category<input name="module" placeholder="e.g. SC1003" /></label><div class="form-row"><label>Date<input name="date" type="date" required /></label><label>Day of week<select name="day"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></label></div><div class="form-row"><label>Start time<input name="startTime" type="time" /></label><label>End / due time<input name="endTime" type="time" /></label></div><label>Location<input name="location" placeholder="e.g. The Hive, TR+14" /></label><label>Reminder<select name="reminder"><option value="0">At time</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option><option value="10080">1 week before</option></select></label><div class="dialog-actions"><button id="deleteItem" class="danger" type="button">Delete</button><span></span><button id="cancelDialog" class="secondary" type="button">Cancel</button><button id="saveItem" class="primary" type="submit" value="default">Save item</button></div></form></dialog>
+  <dialog id="itemDialog"><form id="itemForm" method="dialog"><div class="dialog-head"><div><p class="kicker">PLAN YOUR SEMESTER</p><h2 id="dialogTitle">Add item</h2></div><button id="closeDialog" class="close" type="button" aria-label="Close">×</button></div><input type="hidden" name="id"/><label>Type<select name="type"><option value="event">Personal event</option><option value="study">Study block</option><option value="todo">To-do task</option><option value="assignment">Assignment / homework</option><option value="class">Recurring class</option></select></label><label>Title<input name="title" required placeholder="e.g. Study: Accounting tutorial" /></label><label>Module / category<input name="module" placeholder="e.g. SC1003" /></label><div class="form-row"><label>Date<input name="date" type="date" required /></label><label>Day of week<select name="day"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></label></div><div class="form-row"><label>Start time<input name="startTime" type="time" /></label><label>End / due time<input name="endTime" type="time" /></label></div><label>Location<input name="location" placeholder="e.g. The Hive, TR+14" /></label><label>Reminder<select name="reminder"><option value="0">At time</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option><option value="10080">1 week before</option></select></label><div class="dialog-actions"><button id="deleteItem" class="danger" type="button">Delete</button><span></span><button id="cancelDialog" class="secondary" type="button">Cancel</button><button id="saveItem" class="primary" type="submit" value="default">Save item</button></div></form></dialog>
   <dialog id="photoImportDialog" class="wide-dialog"><div class="import-shell"><div class="dialog-head"><div><p class="kicker">PHOTOS TO TIMETABLE</p><h2>Import registration timetable</h2></div><button id="closePhotoImport" class="close" type="button" aria-label="Close photo import">×</button></div><div class="import-steps"><div class="import-step active"><b>1</b><span>Choose photos</span></div><i></i><div class="import-step"><b>2</b><span>Review classes</span></div><i></i><div class="import-step"><b>3</b><span>Replace schedule</span></div></div><label id="photoDropZone" class="photo-drop"><input id="timetablePhoto" type="file" accept="image/*" multiple /><span class="upload-icon">▧</span><strong>Choose 1–3 registration-table photos</strong><small>Upload consecutive screenshots in top-to-bottom order and keep all important columns visible</small></label><div id="photoPreviewWrap" class="photo-preview-wrap" hidden><div id="photoPreviews" class="photo-previews"></div><div><strong id="photoName"></strong><small>Photos retain high detail on this device and are sent securely to OpenAI for timetable analysis.</small><button id="changePhoto" class="text-button" type="button">Choose different photos</button></div></div><div class="ocr-controls"><button id="analysePhoto" class="primary" type="button" disabled>Read registration table</button><div id="ocrStatus" class="ocr-status" aria-live="polite">Choose up to three clear screenshots to begin.</div></div><div id="ocrProgress" class="ocr-progress" hidden><i></i></div><section id="extractedSection" hidden><div class="review-head"><div><p class="kicker">CHECK BEFORE IMPORTING</p><h3>Class sessions found</h3></div><button id="addExtractedClass" class="secondary" type="button">＋ Add missing class</button></div><p class="review-help">Continuation rows inherit the course immediately above, even across photos. Check the count, venue, and teaching weeks before replacing your timetable.</p><div id="extractedClasses" class="extracted-classes"></div><details><summary>View structured reading result</summary><textarea id="ocrRawText" rows="7" readonly></textarea></details><div class="replace-warning"><b>What will change?</b><span>Existing classes will be removed and replaced with the reviewed classes above. Assignments, study blocks, and personal events will not be deleted.</span></div><div class="dialog-actions"><span></span><button id="cancelPhotoImport" class="secondary" type="button">Cancel</button><button id="replaceClasses" class="primary" type="button">Replace classes only</button></div></section></div></dialog>
   <dialog id="venueDialog" class="venue-dialog"><div id="venueDialogContent"></div></dialog>
   <div id="toast" role="status"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="venue-data.js?v=23" defer></script>
-  <script src="venue-guide.js?v=23" defer></script>
-  <script src="app.js?v=23" defer></script>
+  <script src="venue-data.js?v=24" defer></script>
+  <script src="venue-guide.js?v=24" defer></script>
+  <script src="app.js?v=24" defer></script>
 </body>
 </html>

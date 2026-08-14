@@ -65,6 +65,10 @@ The planner keeps a local copy for fast loading and can securely sync the full p
 
 The browser still stores a local copy and JSON export/import remains available as a separate backup. If a device and the cloud contain different planner data at sign-in, the app asks which copy to keep and saves an internal pre-merge backup before downloading the cloud copy.
 
+## Daily to-do checklist
+
+The **To-do list** screen provides a quick task-and-date form, Open/Today/Completed/All filters and a clear-completed action. Checking a task gives it a short completion animation and draws a line across the title. Tasks also appear in Today, the monthly calendar and the read-only day overview. They are stored with the rest of the planner state, so signed-in users receive the same checklist on their laptop and phone.
+
 ## NTU Omnibus limitation
 
 No undocumented Omnibus deep link is invented here. The navigation button uses Google Maps directions with the class location as its destination. If NTU publishes a supported Omnibus URL scheme or universal-link format, configure it in `getNavigationUrl()` in `app.js`; the app is prepared to prefer that URL and retain the map fallback.
