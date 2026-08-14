@@ -69,6 +69,8 @@ The browser still stores a local copy and JSON export/import remains available a
 
 The **To-do list** screen provides a quick task-and-date form, Open/Today/Completed/All filters and a clear-completed action. Checking a task gives it a short completion animation and draws a line across the title. Tasks also appear in Today, the monthly calendar and the read-only day overview. They are stored with the rest of the planner state, so signed-in users receive the same checklist on their laptop and phone.
 
+The calendar uses a consistent colour key on desktop and phone: green for classes, coral for assignments, gold for study blocks, purple for personal events and blue for to-do tasks.
+
 ## NTU Omnibus limitation
 
 No undocumented Omnibus deep link is invented here. The navigation button uses Google Maps directions with the class location as its destination. If NTU publishes a supported Omnibus URL scheme or universal-link format, configure it in `getNavigationUrl()` in `app.js`; the app is prepared to prefer that URL and retain the map fallback.

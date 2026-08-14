@@ -1,0 +1,24 @@
+:root{
+  --class-bg:#dceee4;--class-accent:#247052;--class-ink:#1d503d;
+  --assignment-bg:#fbe5e1;--assignment-accent:#bc5147;--assignment-ink:#74362f;
+  --study-bg:#fff0c8;--study-accent:#b47c12;--study-ink:#684b12;
+  --event-bg:#eee7fa;--event-accent:#7656a6;--event-ink:#513c70;
+  --todo-bg:#e4eefb;--todo-accent:#4e74ad;--todo-ink:#36547f;
+}
+.calendar-legend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-8px 0 15px}
+.calendar-legend span{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;background:#fff;border:1px solid var(--line);border-radius:999px;color:#5c6e65;font-size:10px;font-weight:750;white-space:nowrap}
+.calendar-legend i{width:9px;height:9px;border-radius:3px;background:var(--legend-color)}
+.calendar-legend .class{--legend-color:var(--class-accent)}.calendar-legend .assignment{--legend-color:var(--assignment-accent)}.calendar-legend .study{--legend-color:var(--study-accent)}.calendar-legend .event{--legend-color:var(--event-accent)}.calendar-legend .todo{--legend-color:var(--todo-accent)}
+.calendar-event.class{background:var(--class-bg);border-color:var(--class-accent)}
+.calendar-event.assignment{background:var(--assignment-bg);border-color:var(--assignment-accent)}
+.calendar-event.study{background:var(--study-bg);border-color:var(--study-accent)}
+.calendar-event.event{background:var(--event-bg);border-color:var(--event-accent)}
+.calendar-event.todo{background:var(--todo-bg);border-color:var(--todo-accent)}
+.calendar-event.class b,.calendar-event.class span{color:var(--class-ink)}
+.calendar-event.assignment b,.calendar-event.assignment span{color:var(--assignment-ink)}
+.calendar-event.study b,.calendar-event.study span{color:var(--study-ink)}
+.calendar-event.event b,.calendar-event.event span{color:var(--event-ink)}
+.calendar-event.todo b,.calendar-event.todo span{color:var(--todo-ink)}
+.dot.class{background:var(--class-accent)}.dot.assignment{background:var(--assignment-accent)}.dot.study{background:var(--study-accent)}.dot.event{background:var(--event-accent)}.dot.todo{background:var(--todo-accent)}
+@media(max-width:900px){.calendar-event.class{border-left-color:var(--class-accent)}.calendar-event.assignment{border-left-color:var(--assignment-accent)}.calendar-event.study{border-left-color:var(--study-accent)}.calendar-event.event{border-left-color:var(--event-accent)}.calendar-event.todo{border-left-color:var(--todo-accent)}}
+@media(max-width:560px){.calendar-legend{gap:6px;margin:-7px 0 13px}.calendar-legend span{font-size:9px;padding:5px 8px}.calendar-legend i{width:8px;height:8px}}
