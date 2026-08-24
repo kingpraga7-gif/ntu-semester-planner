@@ -18,6 +18,8 @@
   <link rel="stylesheet" href="todo.css?v=26" />
   <link rel="stylesheet" href="calendar-colors.css?v=26" />
   <link rel="stylesheet" href="item-form.css?v=26" />
+  <link rel="stylesheet" href="academic-platform.css?v=27" />
+  <link rel="stylesheet" href="academic-platform-overrides.css?v=27" />
   <title>NTU Semester Planner</title>
 </head>
 <body>
@@ -30,7 +32,12 @@
         <button class="nav-item" data-view="todos"><span>☑</span>To-do list <b id="todoBadge">0</b></button>
         <button class="nav-item" data-view="assignments"><span>✓</span>Assignments <b id="assignmentBadge">0</b></button>
         <button class="nav-item" data-view="schedule"><span>◷</span>Class schedule</button>
+        <button class="nav-item" data-view="degree"><span>◎</span>Degree progress</button>
+        <button class="nav-item" data-view="modules"><span>◇</span>Explore modules</button>
+        <button class="nav-item" data-view="planner"><span>✦</span>Plan semester</button>
+        <button class="nav-item" data-view="exams"><span>▤</span>Exams</button>
         <button class="nav-item" data-view="locations"><span>⌖</span>Campus locations</button>
+        <button id="adminNav" class="nav-item" data-view="admin" hidden><span>◉</span>Admin</button>
         <button class="nav-item" data-view="settings"><span>⚙</span>Settings</button>
       </nav>
       <div class="semester-card">
@@ -73,6 +80,62 @@
 
       <section id="scheduleView" class="view"><div class="section-title"><div><p class="kicker">REPEATS EACH TEACHING WEEK</p><h2>Class schedule</h2></div><div class="schedule-actions"><button id="photoImportButton" class="secondary">▧ Import registration table</button><button class="primary" data-add-type="class">＋ Add class</button></div></div><div class="notice">For the most accurate import, upload consecutive screenshots of the NTU registration table showing Course, Title, Class Type, Group, Day, Time, Venue, and Remark. Add up to three photos in top-to-bottom order.</div><div id="scheduleList" class="schedule-list"></div></section>
 
+      <section id="degreeView" class="view">
+        <div class="section-title"><div><p class="kicker">YOUR ACADEMIC JOURNEY</p><h2>Degree progress</h2></div><span class="source-badge">Planning estimate</span></div>
+        <div id="degreeSummary" class="degree-summary"></div>
+        <div class="academic-grid">
+          <form id="academicProfileForm" class="panel form-panel academic-profile-form">
+            <div class="panel-head"><div><p class="kicker">STUDENT PROFILE</p><h3>Personalise your pathway</h3></div><span id="profileStatus" class="status-chip">Local only</span></div>
+            <div class="form-row"><label>Preferred name<input name="preferredName" maxlength="80" placeholder="How should we address you?" /></label><label>Matriculation year<select name="intakeYear"><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option></select></label></div>
+            <div class="form-row"><label>Faculty<select name="faculty"><option value="NBS">Nanyang Business School</option><option value="CCDS">College of Computing and Data Science</option><option value="COE">College of Engineering</option><option value="COS">College of Science</option><option value="CASS">College of Humanities, Arts and Social Sciences</option><option value="NIE">National Institute of Education</option><option value="LKC">LKCMedicine</option><option value="OTHER">Other / not listed</option></select></label><label>Programme<input name="programme" maxlength="120" placeholder="e.g. Business and Computing" /></label></div>
+            <div class="form-row"><label>Pathway<select name="pathway"><option value="single">Single degree</option><option value="double">Double degree</option><option value="second-major">Second major</option><option value="minor">Minor</option><option value="custom">Other combination</option></select></label><label>Major, minor or specialisation<input name="additionalPathway" maxlength="120" placeholder="Optional" /></label></div>
+            <div class="form-row"><label>Total degree requirement (AU)<input name="totalRequiredAu" type="number" min="1" max="300" value="132" required /></label><label>Current study year<select name="studyYear"><option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option><option value="5">Year 5+</option></select></label></div>
+            <button class="primary" type="submit">Save academic profile</button><p class="fine-print">This is a planning aid. NTU Degree Audit remains the official graduation record.</p>
+          </form>
+          <section class="panel form-panel">
+            <div class="panel-head"><div><p class="kicker">PAST SEMESTERS</p><h3>Record completed AUs</h3></div></div>
+            <form id="completedTermForm" class="inline-academic-form"><label>Semester<input name="label" required maxlength="50" placeholder="e.g. Y1 Semester 1" /></label><label>Passed AUs<input name="au" required type="number" min="0" max="40" /></label><button class="primary" type="submit">Add</button></form>
+            <div id="completedTerms" class="completed-terms"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="modulesView" class="view">
+        <div class="section-title"><div><p class="kicker">PUBLIC NTU CATALOGUE PILOT</p><h2>Explore modules</h2></div><span id="moduleDataFreshness" class="source-badge">Loading source…</span></div>
+        <div class="panel module-toolbar"><label class="module-search">Search by code or title<input id="moduleSearch" type="search" autocomplete="off" placeholder="Try AB1501 or computing" /></label><div id="moduleScope" class="segmented scope-tabs"><button class="active" type="button" data-module-scope="relevant">Relevant to me</button><button type="button" data-module-scope="all">All modules</button><button type="button" data-module-scope="selected">My shortlist</button></div></div>
+        <div class="catalogue-note"><b>Source-aware catalogue.</b><span>Eligibility is a recommendation until curriculum rules are verified with NTU. Registration and vacancies remain in STARS.</span></div>
+        <div id="moduleResults" class="module-results"></div>
+      </section>
+
+      <section id="plannerView" class="view">
+        <div class="section-title"><div><p class="kicker">CONSTRAINT-BASED PLANNING</p><h2>Plan your semester</h2></div><button id="generatePlans" class="primary" type="button">✦ Generate options</button></div>
+        <div class="academic-grid planner-layout">
+          <form id="plannerPreferences" class="panel form-panel">
+            <h3>Your preferences</h3><label>Modules to include<select id="plannerModules" name="modules" multiple size="7"></select><small>Shortlist modules in Explore first, then select them here.</small></label>
+            <div class="form-row"><label>Earliest class<input name="earliest" type="time" value="09:30" /></label><label>Latest finish<input name="latest" type="time" value="18:30" /></label></div>
+            <label>Preferred free day<select name="freeDay"><option value="">No preference</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select></label>
+            <label class="check-line"><input name="compact" type="checkbox" checked /> Prefer a compact timetable with fewer long gaps</label>
+            <label class="check-line"><input name="noExamClash" type="checkbox" checked /> Reject known examination clashes</label>
+            <p class="fine-print">The engine checks explicit rules. AI can later translate natural-language preferences, but it should not invent valid combinations.</p>
+          </form>
+          <section><div id="planSummary" class="planner-empty panel"><b>Shortlist modules to begin.</b><span>The pilot will compare published indexes and explain why each option fits.</span></div><div id="planResults" class="plan-results"></div></section>
+        </div>
+      </section>
+
+      <section id="examsView" class="view">
+        <div class="section-title"><div><p class="kicker">ASSESSMENTS AT A GLANCE</p><h2>Exams & assessments</h2></div><button id="addPersonalExam" class="primary" type="button">＋ Add exam</button></div>
+        <div class="exam-legend"><span class="official"><i></i>Published final exam</span><span class="personal"><i></i>Personal assessment</span><span class="assignment"><i></i>Assignment</span></div>
+        <div id="examTimeline" class="exam-timeline"></div>
+      </section>
+
+      <section id="adminView" class="view">
+        <div class="section-title"><div><p class="kicker">RESTRICTED OPERATIONS</p><h2>Admin overview</h2></div><span class="source-badge warning">Local preview</span></div>
+        <div class="privacy-banner"><b>Privacy boundary</b><span>Admins see account health, consent, last sync and aggregate usage. Personal planner contents are not exposed by default.</span></div>
+        <div id="adminMetrics" class="admin-metrics"></div>
+        <div class="panel admin-table-wrap"><div class="panel-head"><div><h3>Accounts</h3><p class="fine-print">Preview rows are clearly marked; production access requires a verified admin role and audit logs.</p></div></div><div id="adminAccounts"></div></div>
+        <div class="academic-grid"><section class="panel form-panel"><h3>Public-data import health</h3><div id="adminImportHealth"></div></section><section class="panel form-panel"><h3>Admin access log</h3><div id="adminAuditLog" class="audit-log"></div></section></div>
+      </section>
+
       <section id="locationsView" class="view"><div class="section-title locations-title"><div><p class="kicker">FIND YOUR CLASS</p><h2>Campus locations</h2></div><span id="venueMatchSummary" class="match-summary"></span></div><div class="location-search panel"><label for="venueSearch">Search a room, building or code</label><div class="location-search-row"><input id="venueSearch" type="search" autocomplete="off" placeholder="Try LT19, LHS-TR+38, The Arc or S4-CL4"/><button id="clearVenueSearch" class="secondary" type="button">Clear</button></div><div id="venueQuickFilters" class="venue-filters"><button class="active" data-venue-filter="all">All</button><button data-venue-filter="my">My classes</button><button data-venue-filter="North Spine">North</button><button data-venue-filter="South Spine">South</button><button data-venue-filter="The Hive">The Hive</button><button data-venue-filter="The Arc">The Arc</button><button data-venue-filter="NBS">NBS</button><button data-venue-filter="SCSE">SCSE</button></div></div><div id="venueResults" class="venue-results" aria-live="polite"></div><p class="venue-source-note">Room codes and addresses are matched from NTU facilities information. Always follow current campus signs if they differ.</p></section>
 
       <section id="settingsView" class="view"><div class="section-title"><div><p class="kicker">YOUR PLANNER</p><h2>Settings</h2></div></div><div class="settings-grid">
@@ -86,10 +149,14 @@
   <dialog id="itemDialog"><form id="itemForm" method="dialog"><div class="dialog-head"><div><p class="kicker">PLAN YOUR SEMESTER</p><h2 id="dialogTitle">Add item</h2></div><button id="closeDialog" class="close" type="button" aria-label="Close">×</button></div><input type="hidden" name="id"/><label>Type<select name="type"><option value="event">Personal event</option><option value="study">Study block</option><option value="todo">To-do task</option><option value="assignment">Assignment / homework</option><option value="class">Recurring class</option></select></label><label>Title<input name="title" required placeholder="e.g. Study: Accounting tutorial" /></label><label>Module / category<input name="module" placeholder="e.g. SC1003" /></label><div class="form-row"><label>Date<input name="date" type="date" required /></label><label>Day of week<select name="day"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></label></div><div class="form-row"><label>Start time<input name="startTime" type="time" /></label><label>End / due time<input name="endTime" type="time" /></label></div><label>Location<input name="location" placeholder="e.g. The Hive, TR+14" /></label><label>Reminder<select name="reminder"><option value="0">At time</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option><option value="10080">1 week before</option></select></label><div class="dialog-actions"><button id="deleteItem" class="danger" type="button">Delete</button><span></span><button id="cancelDialog" class="secondary" type="button">Cancel</button><button id="saveItem" class="primary" type="submit" value="default">Save item</button></div></form></dialog>
   <dialog id="photoImportDialog" class="wide-dialog"><div class="import-shell"><div class="dialog-head"><div><p class="kicker">PHOTOS TO TIMETABLE</p><h2>Import registration timetable</h2></div><button id="closePhotoImport" class="close" type="button" aria-label="Close photo import">×</button></div><div class="import-steps"><div class="import-step active"><b>1</b><span>Choose photos</span></div><i></i><div class="import-step"><b>2</b><span>Review classes</span></div><i></i><div class="import-step"><b>3</b><span>Replace schedule</span></div></div><label id="photoDropZone" class="photo-drop"><input id="timetablePhoto" type="file" accept="image/*" multiple /><span class="upload-icon">▧</span><strong>Choose 1–3 registration-table photos</strong><small>Upload consecutive screenshots in top-to-bottom order and keep all important columns visible</small></label><div id="photoPreviewWrap" class="photo-preview-wrap" hidden><div id="photoPreviews" class="photo-previews"></div><div><strong id="photoName"></strong><small>Photos retain high detail on this device and are sent securely to OpenAI for timetable analysis.</small><button id="changePhoto" class="text-button" type="button">Choose different photos</button></div></div><div class="ocr-controls"><button id="analysePhoto" class="primary" type="button" disabled>Read registration table</button><div id="ocrStatus" class="ocr-status" aria-live="polite">Choose up to three clear screenshots to begin.</div></div><div id="ocrProgress" class="ocr-progress" hidden><i></i></div><section id="extractedSection" hidden><div class="review-head"><div><p class="kicker">CHECK BEFORE IMPORTING</p><h3>Class sessions found</h3></div><button id="addExtractedClass" class="secondary" type="button">＋ Add missing class</button></div><p class="review-help">Continuation rows inherit the course immediately above, even across photos. Check the count, venue, and teaching weeks before replacing your timetable.</p><div id="extractedClasses" class="extracted-classes"></div><details><summary>View structured reading result</summary><textarea id="ocrRawText" rows="7" readonly></textarea></details><div class="replace-warning"><b>What will change?</b><span>Existing classes will be removed and replaced with the reviewed classes above. Assignments, study blocks, and personal events will not be deleted.</span></div><div class="dialog-actions"><span></span><button id="cancelPhotoImport" class="secondary" type="button">Cancel</button><button id="replaceClasses" class="primary" type="button">Replace classes only</button></div></section></div></dialog>
   <dialog id="venueDialog" class="venue-dialog"><div id="venueDialogContent"></div></dialog>
+  <dialog id="moduleDialog" class="academic-dialog"><div id="moduleDialogContent"></div></dialog>
+  <dialog id="examDialog" class="academic-dialog"><form id="examForm" class="form-panel"><div class="dialog-head"><div><p class="kicker">PERSONAL ASSESSMENT</p><h2>Add exam or test</h2></div><button class="close" type="button" data-close-exam aria-label="Close">×</button></div><label>Title<input name="title" required maxlength="140" placeholder="e.g. Midterm quiz" /></label><label>Module code<input name="module" maxlength="20" placeholder="e.g. AB1501" /></label><div class="form-row"><label>Date<input name="date" type="date" required /></label><label>Start time<input name="startTime" type="time" /></label></div><div class="form-row"><label>End time<input name="endTime" type="time" /></label><label>Venue<input name="venue" maxlength="120" /></label></div><div class="dialog-actions"><span></span><button class="secondary" type="button" data-close-exam>Cancel</button><button class="primary" type="submit">Save assessment</button></div></form></dialog>
+  <dialog id="consentDialog" class="academic-dialog consent-dialog"><form id="consentForm"><div class="dialog-head"><div><p class="kicker">BEFORE CLOUD SIGN-UP</p><h2>Your data, your choice</h2></div></div><p>Cloud accounts store your planner and academic profile so they can sync across devices. You can use the planner locally without an account.</p><div class="consent-summary"><article><b>We store</b><span>Email account, planner entries, academic profile, consent record and sync activity.</span></article><article><b>We do not need</b><span>Your NTU password. Never enter it into this app.</span></article><article><b>Admins normally see</b><span>Account health and aggregate activity—not private planner content.</span></article></div><label class="check-line"><input name="privacy" type="checkbox" required /> I have read the privacy summary and consent to cloud storage for the stated purposes.</label><label class="check-line"><input name="accuracy" type="checkbox" required /> I understand this is a planning aid and official NTU systems remain the source of truth.</label><label class="check-line optional"><input name="analytics" type="checkbox" /> I optionally allow de-identified product analytics to improve the app.</label><div class="dialog-actions"><button id="declineConsent" class="secondary" type="button">Continue locally</button><span></span><button class="primary" type="submit">Agree and continue</button></div><p class="fine-print">Consent version 1.0 · You can withdraw optional analytics or delete cloud data later.</p></form></dialog>
   <div id="toast" role="status"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="venue-data.js?v=26" defer></script>
   <script src="venue-guide.js?v=26" defer></script>
-  <script src="app.js?v=26" defer></script>
+  <script src="app.js?v=27" defer></script>
+  <script src="academic-platform.js?v=27" defer></script>
 </body>
 </html>

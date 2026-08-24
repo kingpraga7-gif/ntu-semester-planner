@@ -1,0 +1,7 @@
+.sidebar {
+  overflow-y: auto;
+}
+
+.sidebar .brand {
+  margin-bottom: 20px;
+}

@@ -1,6 +1,6 @@
-const CACHE = 'ntu-planner-v26';
+const CACHE = 'ntu-planner-v27-local-pilot';
 const ASSETS = [
-  './?release=26',
+  './?release=27',
   'index.html?v=26',
   'styles.css?v=26',
   'calendar-fixes.css?v=26',
@@ -14,9 +14,13 @@ const ASSETS = [
   'todo.css?v=26',
   'calendar-colors.css?v=26',
   'item-form.css?v=26',
+  'academic-platform.css?v=27',
+  'academic-platform-overrides.css?v=27',
+  'academic-platform.js?v=27',
+  'data/modules-2026-s1.json',
   'venue-data.js?v=26',
   'venue-guide.js?v=26',
-  'app.js?v=26',
+  'app.js?v=27',
   'manifest.webmanifest?v=26',
   'icon.svg?v=26',
 ];

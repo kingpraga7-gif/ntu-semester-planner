@@ -1,0 +1,208 @@
+(()=>{
+  const bridge=window.plannerBridge;
+  if(!bridge)return;
+  const $=selector=>document.querySelector(selector),$$=selector=>[...document.querySelectorAll(selector)];
+  const safe=value=>String(value??'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
+  const dayOrder=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+  const facultyPrefixes={NBS:['AB','AC','BC','BU'],CCDS:['SC','CE','CZ','MH'],COE:['AE','BG','CB','CE','CH','CV','EE','EN','IE','MA','ME','MS','MT'],COS:['BS','CM','CY','MH','PH','SP'],CASS:['HA','HC','HE','HH','HL','HP','HS','HG'],NIE:['AA','AC','AD','AED','AG','AL','AM','AP','AS','AT'],LKC:['MED','LK']};
+  let catalogue={meta:{moduleCount:0,warnings:['Catalogue has not loaded']},modules:[]},moduleScope='relevant',lastPlans=[],adminRole='',adminProfiles=[],adminAudit=[];
+
+  function academic(){
+    const state=bridge.getState();
+    state.academic??={};
+    state.academic.profile??={preferredName:'',faculty:'NBS',programme:'Business and Computing',intakeYear:'2026',studyYear:'1',pathway:'double',additionalPathway:'',totalRequiredAu:132};
+    state.academic.completedTerms??=[];
+    state.academic.shortlist??=[];
+    state.academic.personalExams??=[];
+    state.academic.preferences??={};
+    return state.academic;
+  }
+
+  function save(){bridge.save()}
+  function notify(message){const toast=$('#toast');if(!toast)return;toast.textContent=message;toast.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>toast.classList.remove('show'),2600)}
+  function totalCompleted(){return academic().completedTerms.reduce((sum,term)=>sum+(Number(term.au)||0),0)}
+  function currentAu(){const codes=[...new Set(bridge.getState().items.filter(item=>item.type==='class').map(item=>String(item.module||'').toUpperCase()).filter(Boolean))];return codes.reduce((sum,code)=>sum+(moduleByCode(code)?.au||0),0)}
+  function moduleByCode(code){return catalogue.modules.find(module=>module.code===code)}
+  function codePrefix(code){return String(code).match(/^[A-Z]+/)?.[0]||''}
+  function isRelevant(module){
+    const profile=academic().profile,prefixes=facultyPrefixes[profile.faculty]||[];
+    if(prefixes.some(prefix=>codePrefix(module.code).startsWith(prefix)))return true;
+    const terms=String(profile.programme||'').toLowerCase();
+    if(terms.includes('comput')&&['SC','CE','CZ','MH'].some(prefix=>module.code.startsWith(prefix)))return true;
+    if(terms.includes('business')&&module.code.startsWith('AB'))return true;
+    return module.code.startsWith('CC')||module.code.startsWith('ML');
+  }
+
+  function renderDegree(){
+    const profile=academic().profile,total=Number(profile.totalRequiredAu)||0,completed=totalCompleted(),taking=currentAu(),remaining=Math.max(0,total-completed-taking),percent=total?Math.min(100,Math.round(completed/total*100)):0;
+    $('#degreeSummary').innerHTML=`<article class="degree-stat hero"><small>DEGREE COMPLETION</small><strong>${percent}%</strong><div class="au-progress"><i style="width:${percent}%"></i></div><span>${safe(profile.programme||'Add your programme')}</span></article><article class="degree-stat"><small>COMPLETED</small><strong>${completed} AU</strong><span>Student-confirmed passes</span></article><article class="degree-stat"><small>IN PROGRESS</small><strong>${taking} AU</strong><span>Based on matched current classes</span></article><article class="degree-stat"><small>ESTIMATED LEFT</small><strong>${remaining} AU</strong><span>Verify by requirement category</span></article>`;
+    const form=$('#academicProfileForm');Object.entries(profile).forEach(([name,value])=>{if(form?.elements[name])form.elements[name].value=value??''});
+    $('#profileStatus').textContent=bridge.isCloudReady()?'Cloud synced':'Local only';
+    $('#completedTerms').innerHTML=academic().completedTerms.map(term=>`<div class="term-row"><div><b>${safe(term.label)}</b><small>Student-entered record</small></div><strong>${Number(term.au)||0} AU</strong><button type="button" data-remove-term="${safe(term.id)}" aria-label="Remove ${safe(term.label)}">×</button></div>`).join('')||'<div class="empty">No previous semesters recorded yet.</div>';
+  }
+
+  function visibleModules(){
+    const query=$('#moduleSearch')?.value.trim().toLowerCase()||'',shortlist=new Set(academic().shortlist);
+    return catalogue.modules.filter(module=>{
+      if(moduleScope==='relevant'&&!isRelevant(module))return false;
+      if(moduleScope==='selected'&&!shortlist.has(module.code))return false;
+      return !query||`${module.code} ${module.title}`.toLowerCase().includes(query);
+    });
+  }
+  function renderModules(){
+    const date=catalogue.meta.retrievedAt?new Date(catalogue.meta.retrievedAt).toLocaleString('en-SG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'Unavailable';
+    $('#moduleDataFreshness').textContent=`${catalogue.meta.moduleCount||0} modules · ${date}`;
+    const results=visibleModules(),shortlist=new Set(academic().shortlist),shown=results.slice(0,90);
+    $('#moduleResults').innerHTML=shown.map(module=>`<article class="module-card" data-module-card="${safe(module.code)}"><div class="module-card-head"><span class="module-code">${safe(module.code)}</span><span class="module-au">${module.au??'—'} AU</span></div><h3>${safe(module.title)}</h3><p>${safe(module.prerequisites?`Prerequisite: ${module.prerequisites}`:(module.notes?.[0]||'Published class schedule available.'))}</p><div class="module-meta"><span>${module.indexes.length} index${module.indexes.length===1?'':'es'}</span><span>${isRelevant(module)?'Suggested for profile':'Explore option'}</span></div><footer><button class="details-button" type="button" data-module-detail="${safe(module.code)}">View details</button><button class="shortlist-button ${shortlist.has(module.code)?'selected':''}" type="button" data-shortlist="${safe(module.code)}">${shortlist.has(module.code)?'✓ Shortlisted':'＋ Shortlist'}</button></footer></article>`).join('')||'<div class="empty panel">No modules match this view.</div>';
+    $('#moduleLimitNote')?.remove();if(results.length>shown.length)$('#moduleResults').insertAdjacentHTML('afterend',`<p id="moduleLimitNote" class="fine-print">Showing the first ${shown.length} of ${results.length} matches. Refine your search to find a specific module.</p>`);
+    renderPlannerModuleOptions();
+  }
+  function renderPlannerModuleOptions(){
+    const select=$('#plannerModules');if(!select)return;const current=new Set([...select.selectedOptions].map(option=>option.value)),codes=academic().shortlist;
+    select.innerHTML=codes.map(code=>{const module=moduleByCode(code);return module?`<option value="${safe(code)}" ${current.has(code)?'selected':''}>${safe(code)} · ${safe(module.title)} (${module.au??'—'} AU)</option>`:''}).join('');
+  }
+
+  function openModule(code){
+    const module=moduleByCode(code);if(!module)return;const shortlisted=academic().shortlist.includes(code);
+    $('#moduleDialogContent').innerHTML=`<div class="module-detail"><div class="dialog-head"><div><p class="kicker">${safe(module.code)} · ${module.au??'—'} AU</p><h2>${safe(module.title)}</h2></div><button class="close" type="button" data-close-module aria-label="Close">×</button></div><div class="module-detail-grid"><div class="detail-box"><small>Prerequisites</small><b>${safe(module.prerequisites||'Not stated in the public schedule')}</b></div><div class="detail-box"><small>Profile match</small><b>${isRelevant(module)?'Suggested by pilot faculty rules':'Available in Explore all'}</b></div></div>${module.notes?.length?`<div class="catalogue-note"><b>Published remarks</b><span>${safe(module.notes.join(' · '))}</span></div>`:''}<h3>Published indexes</h3><div class="index-list">${module.indexes.slice(0,30).map(index=>`<article class="index-card"><header><span>Index ${safe(index.index)}</span><span>${index.sessions.length} session${index.sessions.length===1?'':'s'}</span></header>${index.sessions.map(session=>`<div class="session-line"><b>${safe(session.type)}</b><span>${safe(session.day)} ${safe(session.start)}–${safe(session.end)} · ${safe(session.venue||'TBA')}</span><span>${safe(session.weeks||'Every teaching week')}</span></div>`).join('')}</article>`).join('')}${module.indexes.length>30?`<p class="fine-print">Showing 30 of ${module.indexes.length} published indexes.</p>`:''}</div><div class="dialog-actions"><button class="secondary" type="button" data-source-link>Open official source</button><span></span><button class="primary" type="button" data-shortlist="${safe(code)}">${shortlisted?'Remove from shortlist':'Add to shortlist'}</button></div></div>`;
+    $('#moduleDialog').showModal();
+  }
+
+  const minutes=value=>{const [hour,minute]=String(value||'00:00').split(':').map(Number);return hour*60+minute};
+  const specialSession=session=>/not conducted during teaching weeks/i.test(session.weeks||'');
+  function sessionWeeks(session){
+    const text=String(session.weeks||'').trim();if(!text)return new Set(Array.from({length:30},(_,index)=>index+1));
+    if(specialSession(session))return new Set();
+    const match=text.match(/(?:WK|WEEK|WKS)\s*[:.]?\s*([0-9,\-–—\s]+)/i),source=(match?.[1]||text).replace(/[–—]/g,'-'),weeks=new Set();
+    source.split(',').forEach(part=>{const numbers=part.match(/\d+/g)?.map(Number)||[];if(numbers.length>=2&&part.includes('-'))for(let week=Math.min(numbers[0],numbers[1]);week<=Math.max(numbers[0],numbers[1])&&week<=30;week++)weeks.add(week);else numbers.forEach(week=>{if(week>=1&&week<=30)weeks.add(week)})});
+    return weeks;
+  }
+  function sessionsClash(left,right){if(left.day!==right.day||minutes(left.start)>=minutes(right.end)||minutes(right.start)>=minutes(left.end))return false;const rightWeeks=sessionWeeks(right);return [...sessionWeeks(left)].some(week=>rightWeeks.has(week))}
+  function buildPlans(codes,preferences){
+    const modules=codes.map(moduleByCode).filter(Boolean),results=[];if(!modules.length)return results;
+    function visit(position,chosen,sessions){
+      if(results.length>=1200)return;
+      if(position===modules.length){
+        const all=sessions.flat(),days=new Set(all.map(item=>item.day)),earliest=minutes(preferences.earliest),latest=minutes(preferences.latest);let score=100,reasons=[];
+        const outside=all.filter(item=>minutes(item.start)<earliest||minutes(item.end)>latest).length;score-=outside*9;if(!outside)reasons.push('Within preferred hours');
+        if(preferences.freeDay){if(days.has(preferences.freeDay))score-=18;else reasons.push(`${preferences.freeDay} stays free`)}
+        score-=days.size*2;if(days.size<=3)reasons.push(`${days.size} campus days`);
+        let gapMinutes=0;dayOrder.forEach(day=>{const daySessions=all.filter(item=>item.day===day).sort((a,b)=>minutes(a.start)-minutes(b.start));for(let i=1;i<daySessions.length;i++)gapMinutes+=Math.max(0,minutes(daySessions[i].start)-minutes(daySessions[i-1].end))});if(preferences.compact){score-=Math.floor(gapMinutes/60)*2;if(gapMinutes<=120)reasons.push('Compact class gaps')}
+        const specialCount=chosen.reduce((sum,item)=>sum+(item.specialCount||0),0);if(specialCount)reasons.push(`${specialCount} special-date session${specialCount===1?'':'s'} need verification`);
+        results.push({score,chosen:[...chosen],sessions:all,reasons,gapMinutes,specialCount});return;
+      }
+      const module=modules[position],indexes=module.indexes.slice(0,80);
+      for(const index of indexes){const specialCount=index.sessions.filter(specialSession).length,enriched=index.sessions.filter(session=>!specialSession(session)&&session.day&&session.start&&session.end).map(session=>({...session,module:module.code,title:module.title,index:index.index}));if(!enriched.length||enriched.some(session=>sessions.flat().some(existing=>sessionsClash(session,existing))))continue;visit(position+1,[...chosen,{module:module.code,index:index.index,specialCount}], [...sessions,enriched])}
+    }
+    visit(0,[],[]);return results.sort((a,b)=>b.score-a.score||a.gapMinutes-b.gapMinutes).slice(0,6);
+  }
+  function renderPlans(plans){
+    lastPlans=plans;const holder=$('#planResults');
+    if(!plans.length){$('#planSummary').innerHTML='<b>No clash-free combination was found.</b><span>Try fewer modules or check whether the public schedule contains their indexes.</span>';$('#planSummary').hidden=false;holder.innerHTML='';return}
+    $('#planSummary').innerHTML=`<b>${plans.length} strongest option${plans.length===1?'':'s'} shown.</b><span>Generated from published indexes; vacancies and registration eligibility are not guaranteed.</span>`;$('#planSummary').hidden=false;
+    holder.innerHTML=plans.map((plan,number)=>`<article class="plan-card"><header><div><b>Option ${number+1}</b><small>${plan.chosen.map(item=>`${item.module} ${item.index}`).join(' · ')}</small></div><span class="plan-score">${Math.max(0,plan.score)} fit</span></header><div class="plan-card-body"><div class="plan-days">${dayOrder.slice(0,5).map(day=>`<div class="plan-day"><b>${day.slice(0,3).toUpperCase()}</b>${plan.sessions.filter(item=>item.day===day).sort((a,b)=>a.start.localeCompare(b.start)).map(item=>`<div class="plan-session"><strong>${safe(item.module)} · ${safe(item.type)}</strong><span>${safe(item.start)}–${safe(item.end)}</span><span>${safe(item.venue||'TBA')}</span><span>${safe(item.weeks||'Every teaching week')}</span></div>`).join('')||'<div class="plan-session">Free</div>'}</div>`).join('')}</div><div class="plan-reasons">${plan.reasons.map(reason=>`<span>${safe(reason)}</span>`).join('')}</div><div class="dialog-actions"><span></span><button class="primary" type="button" data-use-plan="${number}">Use this timetable</button></div></div></article>`).join('');
+  }
+  function usePlan(index){
+    const plan=lastPlans[index];if(!plan)return;const specialWarning=plan.specialCount?` ${plan.specialCount} special-date session${plan.specialCount===1?' was':'s were'} not added because the public listing does not provide a normal teaching-week recurrence; verify those dates in the official listing.`:'';if(!confirm(`Replace current classes with this generated option? Assignments, tasks and personal events will stay.${specialWarning}`))return;
+    const state=bridge.getState(),kept=state.items.filter(item=>item.type!=='class'),classes=plan.sessions.map(session=>({id:crypto.randomUUID(),type:'class',title:`${session.title} · ${session.type}`,module:session.module,day:session.day,startTime:session.start,endTime:session.end,location:session.venue,weeks:session.weeks,reminder:30,index:session.index}));state.items=[...kept,...classes];save();notify(`${classes.length} class sessions added; your other plans were kept`)
+  }
+
+  function renderExams(){
+    const state=bridge.getState(),personal=academic().personalExams.map(exam=>({...exam,kind:'personal'})),assignments=state.items.filter(item=>item.type==='assignment').map(item=>({id:item.id,title:item.title,module:item.module,date:item.date,startTime:item.endTime,venue:'',kind:'assignment'}));
+    const official=academic().shortlist.map(moduleByCode).filter(module=>module?.exam?.date).map(module=>({id:`official-${module.code}`,title:module.title,module:module.code,...module.exam,kind:'official'}));
+    const rows=[...official,...personal,...assignments].filter(row=>row.date).sort((a,b)=>a.date.localeCompare(b.date)||(a.startTime||'').localeCompare(b.startTime||''));
+    $('#examTimeline').innerHTML=rows.map(row=>`<article class="exam-row ${row.kind}"><time>${new Date(`${row.date}T12:00:00`).toLocaleDateString('en-SG',{day:'numeric',month:'short'})}<small>${safe(row.startTime||'Time not set')}</small></time><i class="exam-dot"></i><div><b>${safe(row.title)}</b><small>${safe(row.module||'General')} · ${safe(row.venue||({official:'Official venue to verify',assignment:'Assignment deadline'}[row.kind]||'Venue not set'))}</small></div>${row.kind==='personal'?`<button type="button" data-remove-exam="${safe(row.id)}">Remove</button>`:'<span></span>'}</article>`).join('')||'<div class="empty panel">No exams or assessments added yet.</div>';
+  }
+
+  function adminPreviewEnabled(){return !!adminRole||['localhost','127.0.0.1'].includes(location.hostname)||new URLSearchParams(location.search).get('admin-preview')==='1'}
+  function renderAdmin(){
+    const enabled=adminPreviewEnabled();$('#adminNav').hidden=!enabled;if(!enabled)return;
+    const user=bridge.getUser(),consent=bridge.getState().consent,demoAccounts=[{preferred_name:user?.email||'Current local browser',consent_version:consent?.acceptedAt?'1.0':'Local only',last_seen_at:bridge.getState().syncMeta?.modifiedAt||new Date().toISOString(),programme:user?'Current signed-in account':'Not signed in',demo:false},{preferred_name:'Demo student 1',consent_version:'1.0',last_seen_at:new Date(Date.now()-18*60000).toISOString(),programme:'Business',demo:true},{preferred_name:'Demo student 2',consent_version:'1.0',last_seen_at:new Date(Date.now()-26*3600000).toISOString(),programme:'Computer Science',demo:true}],accounts=adminProfiles.length?adminProfiles:demoAccounts,consented=accounts.filter(account=>account.consent_version==='1.0').length;
+    const badge=$('#adminView .source-badge');badge.textContent=adminRole?`${adminRole.replace('_',' ')} access`:'Local preview';badge.classList.toggle('warning',!adminRole);
+    $('#adminMetrics').innerHTML=[[String(accounts.length),adminRole?'Accounts visible':'Preview accounts'],[String(consented),'Consent records'],[String(catalogue.meta.moduleCount||0),'Public modules'],[String(catalogue.meta.warnings?.length||0),'Open data alerts']].map(([value,label])=>`<article class="admin-metric"><b>${value}</b><span>${label}</span></article>`).join('');
+    $('#adminAccounts').innerHTML=`<table class="admin-table"><thead><tr><th>Account label</th><th>Programme</th><th>Consent</th><th>Last activity</th></tr></thead><tbody>${accounts.map(account=>`<tr><td>${safe(account.preferred_name||'Unnamed account')} ${account.demo?'<span class="demo-tag">DEMO</span>':''}</td><td>${safe(account.programme||'Not provided')}</td><td>${safe(account.consent_version||'Not recorded')}</td><td>${new Date(account.last_seen_at).toLocaleString('en-SG')}</td></tr>`).join('')}</tbody></table>`;
+    $('#adminImportHealth').innerHTML=`<div class="health-row"><b>Source</b><span>${safe(catalogue.meta.source||'Unavailable')}</span></div><div class="health-row"><b>Retrieved</b><span>${catalogue.meta.retrievedAt?new Date(catalogue.meta.retrievedAt).toLocaleString('en-SG'):'Never'}</span></div><div class="health-row"><b>Validation</b><span>${catalogue.meta.warnings?.length?`${catalogue.meta.warnings.length} warning(s)`:'Passed'}</span></div><div class="health-row"><b>Scope</b><span>Public data only</span></div>`;
+    $('#adminAuditLog').innerHTML=adminAudit.length?adminAudit.map(entry=>`<div class="audit-entry"><b>${new Date(entry.created_at).toLocaleString('en-SG')}</b> ${safe(entry.action)}${entry.reason?` · ${safe(entry.reason)}`:''}</div>`).join(''):`<div class="audit-entry"><b>${new Date().toLocaleTimeString('en-SG')}</b> Admin preview opened on this device</div><div class="audit-entry"><b>Design rule</b> Private planner contents require a separately logged support process</div>`;
+  }
+
+  async function detectAdmin(){
+    const client=bridge.getClient(),user=bridge.getUser();if(!client||!user)return;
+    const {data:roleRow}=await client.from('app_admins').select('role').eq('user_id',user.id).maybeSingle();if(!roleRow?.role)return;
+    adminRole=roleRow.role;
+    const [{data:profiles},{data:audit}]=await Promise.all([client.from('user_profiles').select('preferred_name,faculty,programme,intake_year,pathway,consent_version,consented_at,optional_analytics,created_at,last_seen_at').order('last_seen_at',{ascending:false}).limit(250),client.from('admin_audit_log').select('action,reason,created_at').order('created_at',{ascending:false}).limit(20)]);
+    adminProfiles=profiles||[];adminAudit=audit||[];await client.rpc('record_admin_action',{action_name:'admin_overview_opened',action_reason:'Account metadata only',target_user:null});renderAdmin();
+  }
+
+  function mountPrivacyControls(){
+    const panel=$('#settingsView .settings-grid > .form-panel:last-child');
+    if(!panel||$('#privacyControls'))return;
+    panel.insertAdjacentHTML('beforeend','<div id="privacyControls"><hr/><h3>Privacy & consent</h3><p id="consentStatus" class="fine-print"></p><div class="button-row"><button id="reviewConsent" class="secondary" type="button">Review consent choices</button><button id="withdrawConsent" class="danger" type="button">Withdraw cloud consent</button></div><p class="fine-print">Withdrawal removes this account’s synced planner and operational profile from the app database, signs out, and keeps the local copy on this device. The login account itself remains until an authorised account-deletion process is added.</p></div>');
+    $('#reviewConsent').onclick=()=>openConsentDialog(true);
+    $('#withdrawConsent').onclick=withdrawCloudConsent;
+  }
+
+  function renderPrivacyControls(){
+    const consent=bridge.getState().consent,status=$('#consentStatus'),withdraw=$('#withdrawConsent');
+    if(status)status.textContent=consent?.version==='1.0'&&consent.acceptedAt?`Consent 1.0 accepted ${new Date(consent.acceptedAt).toLocaleDateString('en-SG')} · Optional analytics ${consent.optionalAnalytics?'allowed':'off'}.`:'No cloud-storage consent is recorded on this device.';
+    if(withdraw)withdraw.hidden=!(consent?.version==='1.0'&&consent.acceptedAt);
+  }
+
+  async function withdrawCloudConsent(){
+    if(!confirm('Withdraw cloud consent and remove this account’s synced planner/profile data? Your local planner on this device will be kept.'))return;
+    const client=bridge.getClient(),user=bridge.getUser();let cloudWarning='';
+    if(client&&user){
+      const plannerResult=await client.from('planner_state').delete().eq('user_id',user.id);
+      const profileResult=await client.from('user_profiles').delete().eq('user_id',user.id);
+      if(plannerResult.error)cloudWarning=plannerResult.error.message;
+      if(profileResult.error&&!/does not exist/i.test(profileResult.error.message))cloudWarning=cloudWarning||profileResult.error.message;
+      await client.auth.signOut();
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    bridge.getState().consent=null;save();
+    notify(cloudWarning?'Consent cleared locally; cloud removal needs support review':'Cloud consent withdrawn; local planner kept');
+  }
+
+  function render(){renderDegree();renderModules();renderExams();renderAdmin();renderPrivacyControls()}
+  window.renderAcademic=render;
+
+  function openConsentDialog(force=false){return new Promise(resolve=>{
+    const current=bridge.getState().consent;if(!force&&current?.version==='1.0'&&current.acceptedAt)return resolve(true);
+    const dialog=$('#consentDialog'),form=$('#consentForm');dialog.showModal();
+    $('#consentDialog h2').textContent=force?'Privacy & consent':'Your data, your choice';
+    form.elements.privacy.checked=!!current?.cloudStorage;form.elements.accuracy.checked=!!current?.planningDisclaimer;form.elements.analytics.checked=!!current?.optionalAnalytics;
+    form.querySelector('button[type="submit"]').textContent=force?'Save consent choices':'Agree and continue';
+    $('#declineConsent').textContent=force?'Close':'Continue locally';
+    const cleanup=result=>{form.onsubmit=null;$('#declineConsent').onclick=null;if(dialog.open)dialog.close();resolve(result)};
+    form.onsubmit=event=>{event.preventDefault();const data=new FormData(form),now=new Date().toISOString();bridge.getState().consent={version:'1.0',acceptedAt:current?.acceptedAt||now,updatedAt:now,cloudStorage:true,planningDisclaimer:true,optionalAnalytics:data.has('analytics')};save();if(!force)document.querySelector('[data-view="degree"]')?.click();cleanup(true)};
+    $('#declineConsent').onclick=()=>cleanup(force);
+  })}
+  window.ensureAccountConsent=()=>openConsentDialog(false);
+  window.manageAccountConsent=()=>openConsentDialog(true);
+
+  $('#academicProfileForm').addEventListener('submit',event=>{event.preventDefault();academic().profile={...academic().profile,...Object.fromEntries(new FormData(event.currentTarget)),totalRequiredAu:Number(event.currentTarget.elements.totalRequiredAu.value)};save();notify('Academic profile saved')});
+  $('#completedTermForm').addEventListener('submit',event=>{event.preventDefault();const values=Object.fromEntries(new FormData(event.currentTarget));academic().completedTerms.push({id:crypto.randomUUID(),label:values.label.trim(),au:Number(values.au)});event.currentTarget.reset();save();notify('Completed semester added')});
+  $('#moduleSearch').addEventListener('input',renderModules);
+  $('#generatePlans').addEventListener('click',()=>{const form=$('#plannerPreferences'),codes=[...$('#plannerModules').selectedOptions].map(option=>option.value);if(!codes.length)return notify('Select at least one shortlisted module');if(codes.length>6)return notify('The local pilot compares up to 6 modules at once');const preferences={earliest:form.elements.earliest.value||'00:00',latest:form.elements.latest.value||'23:59',freeDay:form.elements.freeDay.value,compact:form.elements.compact.checked,noExamClash:form.elements.noExamClash.checked};academic().preferences=preferences;save();renderPlans(buildPlans(codes,preferences))});
+  $('#addPersonalExam').addEventListener('click',()=>{$('#examForm').reset();$('#examForm').elements.date.value=new Date().toISOString().slice(0,10);$('#examDialog').showModal()});
+  $('#examForm').addEventListener('submit',event=>{event.preventDefault();const exam=Object.fromEntries(new FormData(event.currentTarget));academic().personalExams.push({id:crypto.randomUUID(),...exam});save();$('#examDialog').close();notify('Assessment added')});
+
+  document.addEventListener('click',event=>{
+    const scope=event.target.closest('[data-module-scope]');if(scope){moduleScope=scope.dataset.moduleScope;$$('[data-module-scope]').forEach(button=>button.classList.toggle('active',button===scope));renderModules();return}
+    const shortlist=event.target.closest('[data-shortlist]');if(shortlist){const code=shortlist.dataset.shortlist,list=academic().shortlist,index=list.indexOf(code);if(index>=0)list.splice(index,1);else list.push(code);save();if($('#moduleDialog').open)openModule(code);return}
+    const detail=event.target.closest('[data-module-detail]');if(detail){openModule(detail.dataset.moduleDetail);return}
+    if(event.target.closest('[data-close-module]')){$('#moduleDialog').close();return}
+    if(event.target.closest('[data-source-link]')){window.open(catalogue.meta.sourceUrl,'_blank','noopener');return}
+    const term=event.target.closest('[data-remove-term]');if(term){academic().completedTerms=academic().completedTerms.filter(item=>item.id!==term.dataset.removeTerm);save();return}
+    const exam=event.target.closest('[data-remove-exam]');if(exam){academic().personalExams=academic().personalExams.filter(item=>item.id!==exam.dataset.removeExam);save();return}
+    if(event.target.closest('[data-close-exam]')){$('#examDialog').close();return}
+    const plan=event.target.closest('[data-use-plan]');if(plan){usePlan(Number(plan.dataset.usePlan));return}
+  });
+  $('#moduleDialog').addEventListener('click',event=>{if(event.target===$('#moduleDialog'))$('#moduleDialog').close()});
+  $('#examDialog').addEventListener('click',event=>{if(event.target===$('#examDialog'))$('#examDialog').close()});
+
+  academic();
+  mountPrivacyControls();
+  fetch('data/modules-2026-s1.json',{cache:'no-store'}).then(response=>{if(!response.ok)throw Error(`Catalogue returned ${response.status}`);return response.json()}).then(data=>{if(!Array.isArray(data.modules)||data.modules.length<100)throw Error('Catalogue validation failed');catalogue=data;render()}).catch(error=>{catalogue.meta.warnings=[error.message];render();notify('Public module catalogue could not load')});
+  setTimeout(detectAdmin,1200);
+  render();
+})();

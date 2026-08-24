@@ -2,6 +2,44 @@
 
 A dependency-free, responsive Progressive Web App for classes, assignments, personal events, study blocks, reminders and campus navigation.
 
+## Release 27 local academic-platform pilot
+
+This branch adds an NTUMods-style academic layer without removing the existing planner:
+
+- student profile, degree-AU estimate and completed-semester history;
+- a searchable catalogue of 1,125 public NTU modules for AY 2026/27 Semester 1;
+- module details with published indexes, class types, days, exact times, venues and teaching-week remarks;
+- relevant/all/shortlisted module views (the relevant view is a labelled pilot suggestion, not an official eligibility check);
+- a constraint-based semester planner that rejects class clashes and ranks options by preferred hours, free day and compactness;
+- an exam and assessment timeline that keeps official, personal and assignment items visually distinct;
+- a privacy-limited admin overview for consent, account health, source freshness and audit events; and
+- consent-before-cloud-sign-up with optional analytics separated from required cloud-storage consent.
+
+The pilot runs only on the local `local-academic-platform-pilot` branch. It has not been deployed to the live Vercel project and the expanded Supabase schema has not been applied to the production database.
+
+### Refresh the public module catalogue
+
+`scripts/scrape_public_wish.py` reads the public NTU WISH class schedule without signing in. It never automates STARS, Degree Audit or another private student system. The importer validates the result and refuses to replace the catalogue if fewer than 100 modules are found.
+
+```powershell
+python scripts/scrape_public_wish.py --academic-year 2026 --semester 1
+```
+
+The generated snapshot is `data/modules-2026-s1.json` and includes source provenance, retrieval time, module count and validation warnings. Public pages and their permitted use should be reviewed with NTU before a commercial or officially affiliated launch.
+
+### Academic and admin limitations
+
+- Programme relevance is currently a code-prefix heuristic. Official curriculum-by-intake, prerequisite eligibility and degree-category rules require structured data or an NTU partnership.
+- The public WISH snapshot does not provide a complete personalised degree audit or a complete official exam feed. Students must verify plans in official NTU systems.
+- The planner is deterministic rather than generative AI: it compares published indexes, rejects overlaps and ranks valid choices. An AI explanation layer can be added later without letting AI invent class times.
+- Reddit reviews are not copied into this release. A future review feature needs source permission, attribution, moderation, freshness controls and protection against treating anonymous opinions as facts.
+- Location-video routes are not included until the team supplies and approves the videos, consent releases and storage policy.
+- Admins do not receive passwords and are not granted access to `planner_state.data`. Production support access to private content would require a separate, user-authorised and fully audited workflow.
+
+The database additions in `supabase-schema.sql` create operational profile metadata, explicit admin roles and an audit log while preserving per-user Row Level Security for private planner data. The app owner must be added to `app_admins` through a trusted server-side/admin process; self-promotion is deliberately impossible.
+
+The in-app notice is a product draft, not legal approval. Review `PRIVACY-CONSENT-DRAFT.md`, appoint a privacy contact, settle retention/deletion procedures and obtain professional/NTU review before inviting the public.
+
 ## Import a timetable photo
 
 Open **Class schedule** and choose **Import registration table**. On a phone, the image picker opens the photo gallery; on desktop, it opens the file browser. Photos can be added one at a time or selected together, up to three, and removed before scanning.
