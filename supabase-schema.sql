@@ -83,7 +83,17 @@ as $$
 declare
   chosen_username text := nullif(trim(new.raw_user_meta_data->>'username'),'');
   normalized text := lower(nullif(trim(new.raw_user_meta_data->>'username_normalized'),''));
+  username_base text;
 begin
+  -- Google creates the auth user before the planner can ask for a username.
+  -- Give that account a stable, collision-resistant internal username.
+  if normalized is null and coalesce(new.raw_app_meta_data->>'provider','') = 'google' then
+    username_base := lower(regexp_replace(split_part(coalesce(new.email,'student'),'@',1),'[^a-z0-9_]+','_','g'));
+    username_base := trim(both '_' from username_base);
+    if length(username_base) < 3 then username_base := 'student'; end if;
+    normalized := left(username_base,17) || '_' || left(replace(new.id::text,'-',''),6);
+    chosen_username := normalized;
+  end if;
   if normalized is null or normalized !~ '^[a-z0-9_]{3,24}$' then
     raise exception 'A valid unique username is required';
   end if;

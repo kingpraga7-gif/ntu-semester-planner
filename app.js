@@ -11,8 +11,8 @@ const sample={semester:{name:'AY 2026/27 · Sem 1',start:'2026-08-10',end:'2026-
  {id:'a2',type:'assignment',title:'Case Analysis',module:'AB1201',date:'2026-08-21',endTime:'17:00',reminder:1440},
  {id:'s1',type:'study',title:'Review lecture notes',module:'SC1003',date:'2026-08-11',startTime:'17:00',endTime:'18:30',location:'Lee Wee Nam Library',reminder:10}
 ]};
-const DATA_VERSION=29;
-const PRE_UPDATE_BACKUP_KEY='ntu-planner-backup-before-v29';
+const DATA_VERSION=30;
+const PRE_UPDATE_BACKUP_KEY='ntu-planner-backup-before-v30';
 const freshPlanner=()=>({semester:structuredClone(sample.semester),items:[],appMeta:{dataVersion:DATA_VERSION,installation:'new',createdAt:new Date().toISOString()},academic:{onboarding:{status:'new',completed:false}}});
 const storage={
   key:'ntu-planner-v1',
@@ -45,7 +45,7 @@ const validPlanner=data=>!!(data&&data.semester&&typeof data.semester==='object'
 const plannerContents=data=>JSON.stringify({semester:data?.semester||{},items:data?.items||[],academic:data?.academic||{},consent:data?.consent||{}});
 
 const syncEngine={
-  client:null,user:null,channel:null,ready:false,timer:null,busy:false,lastCloudUpdate:'',
+  client:null,user:null,profileUsername:'',channel:null,ready:false,timer:null,busy:false,lastCloudUpdate:'',
   async init(){
     try{
       const response=await fetch('/api/sync-config',{cache:'no-store'});
@@ -60,8 +60,8 @@ const syncEngine={
     }catch(error){this.ready=true;this.error=error.message;renderSyncUI()}
   },
   async handleSession(session){
-    const next=session?.user||null;if(next?.id===this.user?.id){window.dispatchEvent(new CustomEvent('planner-auth-changed',{detail:{user:next}}));return}
-    this.user=next;if(this.user)await this.connect();else{this.unsubscribe();this.ready=true;renderSyncUI()}
+    const next=session?.user||null;if(next?.id===this.user?.id){this.user=next;window.dispatchEvent(new CustomEvent('planner-auth-changed',{detail:{user:next}}));return}
+    this.user=next;if(this.user)await this.connect();else{this.profileUsername='';this.unsubscribe();this.ready=true;renderSyncUI()}
     window.dispatchEvent(new CustomEvent('planner-auth-changed',{detail:{user:next}}));
   },
   async usernameAvailable(username){
@@ -103,9 +103,18 @@ const syncEngine={
     const {error}=await this.client.auth.signInWithPassword({email,password});
     if(error){setSyncBusy(false);return toast(error.message)}
   },
-  async signOut(){if(this.client)await this.client.auth.signOut();this.user=null;this.unsubscribe();renderSyncUI();window.dispatchEvent(new CustomEvent('planner-auth-changed',{detail:{user:null}}));toast('Signed out. Local data stays on this device')},
+  async signInWithGoogle(){
+    if(!this.client)return toast('Cloud sync is still being configured');
+    setSyncBusy(true,'Opening Google securely…');
+    const redirectTo=`${location.origin}${location.pathname}`;
+    const {error}=await this.client.auth.signInWithOAuth({provider:'google',options:{redirectTo,queryParams:{prompt:'select_account'}}});
+    if(error){setSyncBusy(false);return toast(/provider.+not enabled/i.test(error.message)?'Google login must be enabled in Supabase first':error.message)}
+  },
+  async signOut(){if(this.client)await this.client.auth.signOut();this.user=null;this.profileUsername='';this.unsubscribe();renderSyncUI();window.dispatchEvent(new CustomEvent('planner-auth-changed',{detail:{user:null}}));toast('Signed out. Local data stays on this device')},
   async connect(){
     setSyncBusy(false);this.ready=false;renderSyncUI();
+    const {data:accountProfile}=await this.client.from('user_profiles').select('username').eq('user_id',this.user.id).maybeSingle();
+    this.profileUsername=accountProfile?.username||'';
     const {data,error}=await this.client.from('planner_state').select('data,updated_at,device_id').eq('user_id',this.user.id).maybeSingle();
     if(error){this.ready=true;this.error=error.message;renderSyncUI();return toast('Cloud sync could not connect')}
     if(data?.data&&validPlanner(data.data)){
@@ -145,7 +154,7 @@ const syncEngine={
   async uploadOperationalProfile(){
     const profile=state.academic?.profile||{},consent=state.consent||{};
     const row={user_id:this.user.id,preferred_name:profile.preferredName||null,faculty:profile.faculty||null,programme:profile.programme||null,intake_year:Number(profile.intakeYear)||null,pathway:profile.pathway||null,consent_version:consent.version||null,consented_at:consent.acceptedAt||null,optional_analytics:!!consent.optionalAnalytics,last_seen_at:new Date().toISOString()};
-    const {error}=await this.client.from('user_profiles').upsert(row,{onConflict:'user_id'});this.profileSyncError=error?.message||''
+    const {error}=await this.client.from('user_profiles').update(row).eq('user_id',this.user.id);this.profileSyncError=error?.message||''
   },
   async syncNow(){if(!this.user)return;await this.upload(true);if(!this.error)toast('Planner synced')}
 };
@@ -159,11 +168,11 @@ window.plannerBridge={
   isCloudReady:()=>!!(syncEngine.user&&syncEngine.ready&&!syncEngine.error)
 };
 
-function setSyncBusy(busy,message=''){['syncSignIn','syncSignUp'].forEach(id=>{if($('#'+id))$('#'+id).disabled=busy});if(message&&$('#syncStatus'))$('#syncStatus').textContent=message}
+function setSyncBusy(busy,message=''){['syncGoogleSignIn','syncSignIn','syncSignUp'].forEach(id=>{if($('#'+id))$('#'+id).disabled=busy});if(message&&$('#syncStatus'))$('#syncStatus').textContent=message}
 function renderSyncUI(){
   const status=$('#syncStatus'),signedOut=$('#syncSignedOut'),signedIn=$('#syncSignedIn');if(!status)return;
   signedOut.hidden=!!syncEngine.user;signedIn.hidden=!syncEngine.user;
-  if(syncEngine.user){const username=syncEngine.user.user_metadata?.username||'Your account';if($('#syncUsernameLabel'))$('#syncUsernameLabel').textContent='@'+username;if($('#syncUserEmail'))$('#syncUserEmail').textContent=syncEngine.user.email||'';status.textContent=syncEngine.error?'Saved locally. Cloud connection needs attention.':syncEngine.busy||!syncEngine.ready?'Syncing your planner…':'Cloud sync is on. Changes are shared across your devices.'}
+  if(syncEngine.user){const username=syncEngine.profileUsername||syncEngine.user.user_metadata?.username||'',displayName=username||syncEngine.user.user_metadata?.full_name||syncEngine.user.user_metadata?.name||'Your account',provider=syncEngine.user.app_metadata?.provider;if($('#syncUsernameLabel'))$('#syncUsernameLabel').textContent=username?'@'+displayName:displayName;if($('#syncUserEmail'))$('#syncUserEmail').textContent=[syncEngine.user.email,provider==='google'?'Google login':'Email login'].filter(Boolean).join(' · ');status.textContent=syncEngine.error?'Saved locally. Cloud connection needs attention.':syncEngine.busy||!syncEngine.ready?'Syncing your planner…':'Cloud sync is on. Changes are shared across your devices.'}
   else status.textContent=syncEngine.error?'Cloud sync setup is not finished yet.':'Sign in with the same account on your laptop and phone.'
 }
 function localDate(iso){return new Date(iso+'T12:00:00')}
@@ -343,7 +352,8 @@ $('#clearCompletedTodos').onclick=()=>{const completed=state.items.filter(i=>i.t
 $('#semesterForm').onsubmit=e=>{e.preventDefault();const semester=Object.fromEntries(new FormData(e.target));if(localDate(semester.start).getDay()!==1)return toast('Teaching Week 1 must start on a Monday');state.semester=semester;storage.save(state);render();toast('Semester dates updated')};
 function erasePlannerItems(kind){const labels={classes:'all class timetable data',personal:'all personal events and study blocks',assignments:'all assignments and deadlines'},label=labels[kind];if(!confirm(`Erase ${label}? This cannot be undone unless you exported a backup.`))return;const before=state.items.length;state.items=state.items.filter(item=>kind==='classes'?item.type!=='class':kind==='assignments'?item.type!=='assignment':!['event','study'].includes(item.type));storage.save(state);render();toast(`${before-state.items.length} item${before-state.items.length===1?'':'s'} erased`)}
 $('#eraseClasses').onclick=()=>erasePlannerItems('classes');$('#erasePersonal').onclick=()=>erasePlannerItems('personal');$('#eraseAssignments').onclick=()=>erasePlannerItems('assignments');
-$('#syncSignUpForm').addEventListener('submit',async e=>{e.preventDefault();const username=$('#syncUsername').value.trim(),email=$('#syncSignupEmail').value.trim(),password=$('#syncSignupPassword').value,confirmPassword=$('#syncSignupConfirm').value;if(!/^[A-Za-z0-9_]{3,24}$/.test(username))return toast('Username must be 3–24 letters, numbers or underscores');if(password.length<8)return toast('Use a password of at least 8 characters');if(password!==confirmPassword)return toast('The two passwords do not match');if(window.ensureAccountConsent&&!(await window.ensureAccountConsent()))return;syncEngine.signUp(username,email,password)});
+$('#syncGoogleSignIn').onclick=async()=>{if(window.ensureAccountConsent&&!(await window.ensureAccountConsent()))return;syncEngine.signInWithGoogle()};
+$('#syncSignUpForm')?.addEventListener('submit',async e=>{e.preventDefault();const username=$('#syncUsername').value.trim(),email=$('#syncSignupEmail').value.trim(),password=$('#syncSignupPassword').value,confirmPassword=$('#syncSignupConfirm').value;if(!/^[A-Za-z0-9_]{3,24}$/.test(username))return toast('Username must be 3–24 letters, numbers or underscores');if(password.length<8)return toast('Use a password of at least 8 characters');if(password!==confirmPassword)return toast('The two passwords do not match');if(window.ensureAccountConsent&&!(await window.ensureAccountConsent()))return;syncEngine.signUp(username,email,password)});
 $('#syncSignInForm').addEventListener('submit',async e=>{e.preventDefault();const email=$('#syncLoginEmail').value.trim(),password=$('#syncLoginPassword').value;if(!email||!password)return toast('Enter your email and password');if(window.ensureAccountConsent&&!(await window.ensureAccountConsent()))return;syncEngine.signIn(email,password)});
 $('#syncForgotPassword').onclick=()=>openPasswordReset($('#syncLoginEmail').value.trim());
 $('#passwordResetRequestForm').addEventListener('submit',e=>{e.preventDefault();syncEngine.resetPassword($('#passwordResetEmail').value.trim())});
@@ -358,4 +368,4 @@ $('#enableNotifications').onclick=async()=>{if(!('Notification'in window))return
 $('#exportData').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='ntu-planner-backup.json';a.click();URL.revokeObjectURL(a.href)};
 $('#importData').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!data.semester||!Array.isArray(data.items))throw Error();localStorage.setItem(`ntu-planner-before-import-${Date.now()}`,JSON.stringify(state));state=storage.migrate(data,{existing:true,backup:false});storage.save(state);render();toast('Planner data imported safely')}catch{toast('That backup file is not valid')}};
 $('#photoImportButton').onclick=openPhotoImport;$('#closePhotoImport').onclick=$('#cancelPhotoImport').onclick=closePhotoImport;$('#photoImportDialog').addEventListener('click',e=>{if(e.target===$('#photoImportDialog'))closePhotoImport()});$('#timetablePhoto').onchange=e=>chooseTimetablePhotos(e.target.files);$('#changePhoto').onclick=()=>$('#timetablePhoto').click();$('#photoPreviews').onclick=e=>{const remove=e.target.closest('.remove-photo');if(!remove)return;selectedTimetablePhotos.splice(+remove.dataset.photoIndex,1);renderPhotoSelection()};$('#analysePhoto').onclick=analyseTimetablePhoto;$('#addExtractedClass').onclick=()=>{extractedTimetableClasses.push({id:uid(),module:'',title:'',day:'Monday',startTime:'',endTime:'',location:'',reminder:30});renderExtracted()};$('#extractedClasses').onclick=e=>{const button=e.target.closest('.remove-extracted');if(!button)return;const row=button.closest('.ocr-class-row');extractedTimetableClasses=extractedTimetableClasses.filter(i=>i.id!==row.dataset.importId);row.remove();if(!$('#extractedClasses').children.length)renderExtracted()};$('#replaceClasses').onclick=replaceClassesFromPhoto;
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=29').catch(()=>{});render();syncEngine.init();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=30').catch(()=>{});render();syncEngine.init();

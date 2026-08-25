@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="multi-photo-import.css?v=26" />
   <link rel="stylesheet" href="week-data.css?v=26" />
   <link rel="stylesheet" href="wish-only.css?v=26" />
-  <link rel="stylesheet" href="sync.css?v=29" />
+  <link rel="stylesheet" href="sync.css?v=30" />
   <link rel="stylesheet" href="venue-guide.css?v=26" />
   <link rel="stylesheet" href="day-overview.css?v=26" />
   <link rel="stylesheet" href="todo.css?v=26" />
@@ -150,7 +150,25 @@
 
       <section id="settingsView" class="view"><div class="section-title"><div><p class="kicker">YOUR PLANNER</p><h2>Settings</h2></div></div><div class="settings-grid">
         <form id="semesterForm" class="panel form-panel"><h3>Semester dates</h3><label>Semester name<input name="name" required /></label><div class="form-row"><label>Teaching Week 1 starts<input name="start" type="date" required /><small>Choose the Monday of Week 1.</small></label><label>Last teaching day<input name="end" type="date" required /></label></div><div class="form-row"><label>Recess begins<input name="recessStart" type="date" /></label><label>Recess ends<input name="recessEnd" type="date" /></label></div><button class="primary" type="submit">Save semester</button></form>
-        <div class="panel form-panel"><h3>Your account</h3><p id="syncStatus" class="sync-status">Checking cloud sync…</p><div id="syncSignedOut"><div class="auth-mode-tabs" role="tablist" aria-label="Account action"><button class="active" type="button" data-auth-mode="signin">Sign in</button><button type="button" data-auth-mode="signup">Create account</button></div><form id="syncSignInForm" class="auth-form"><label>Email<input id="syncLoginEmail" type="email" autocomplete="email" required placeholder="you@example.com" /></label><label>Password<input id="syncLoginPassword" type="password" autocomplete="current-password" required minlength="8" placeholder="Your password" /></label><button id="syncSignIn" class="primary" type="submit">Sign in</button><button id="syncForgotPassword" class="text-button" type="button">Forgot password?</button></form><form id="syncSignUpForm" class="auth-form" hidden><label>Unique username<input id="syncUsername" type="text" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" placeholder="e.g. praga_ntu" /><small>3–24 letters, numbers or underscores. This will identify your account; it is not your public email.</small></label><label>Email<input id="syncSignupEmail" type="email" autocomplete="email" required placeholder="you@example.com" /></label><label>Password<input id="syncSignupPassword" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters" /></label><label>Confirm password<input id="syncSignupConfirm" type="password" autocomplete="new-password" required minlength="8" placeholder="Type it again" /></label><button id="syncSignUp" class="primary" type="submit">Create secure account</button><p class="fine-print">You will confirm your email through a link. Password recovery also uses this email; the app never asks for your NTU password.</p></form></div><div id="syncSignedIn" hidden><div class="sync-account"><span>Signed in as</span><strong id="syncUsernameLabel"></strong><small id="syncUserEmail"></small></div><div class="button-row"><button id="syncNow" class="primary" type="button">Sync now</button><button id="syncSignOut" class="secondary" type="button">Sign out</button></div></div><hr/><h3>AI timetable reader</h3><p>The paid reader works after the app is securely deployed. Enter the private access code created for your planner—not your OpenAI API key.</p><label>Private planner access code<input id="aiAccessCode" type="password" autocomplete="off" placeholder="Enter access code" /></label><button id="saveAiAccess" class="secondary" type="button">Save access code on this device</button><p id="aiAccessStatus" class="fine-print">Your OpenAI API key must only be stored in the hosting service.</p><hr/><h3>Notifications</h3><p>Browser reminders work while this app is installed and permitted. Reliable background push can be added as the next upgrade.</p><button id="enableNotifications" class="secondary">Enable browser notifications</button><hr/><h4>Data backup</h4><div class="button-row"><button id="exportData" class="secondary">Export data</button><label class="secondary file-label">Import data<input id="importData" type="file" accept="application/json" /></label></div><p class="fine-print">Cloud sync shares planner changes after sign-in. Export remains available as a separate backup.</p><hr/><h4>Erase data</h4><p>Erase classes, personal plans, or assignments separately.</p><div class="erase-actions"><button id="eraseClasses" class="danger" type="button">Erase class timetable</button><button id="erasePersonal" class="danger" type="button">Erase personal events & study blocks</button><button id="eraseAssignments" class="danger" type="button">Erase all assignments</button></div></div>
+        <div class="panel form-panel">
+          <h3>Your account</h3>
+          <p id="syncStatus" class="sync-status">Checking cloud sync…</p>
+          <div id="syncSignedOut">
+            <div class="google-auth-block">
+              <button id="syncGoogleSignIn" class="google-auth-button" type="button"><span class="google-mark" aria-hidden="true">G</span><span>Continue with Google</span></button>
+              <small>Google handles your identity and password recovery. The planner never receives your Google password.</small>
+            </div>
+            <details class="legacy-auth">
+              <summary>Sign in to an existing email account</summary>
+              <form id="syncSignInForm" class="auth-form"><label>Email<input id="syncLoginEmail" type="email" autocomplete="email" required placeholder="you@example.com" /></label><label>Password<input id="syncLoginPassword" type="password" autocomplete="current-password" required minlength="8" placeholder="Your password" /></label><button id="syncSignIn" class="primary" type="submit">Sign in with email</button><button id="syncForgotPassword" class="text-button" type="button">Forgot email-account password?</button><p class="fine-print">New accounts should use Google. Email password recovery requires configured email delivery.</p></form>
+            </details>
+          </div>
+          <div id="syncSignedIn" hidden><div class="sync-account"><span>Signed in as</span><strong id="syncUsernameLabel"></strong><small id="syncUserEmail"></small></div><div class="button-row"><button id="syncNow" class="primary" type="button">Sync now</button><button id="syncSignOut" class="secondary" type="button">Sign out</button></div></div>
+          <hr/><h3>AI timetable reader</h3><p>The paid reader works after the app is securely deployed. Enter the private access code created for your planner—not your OpenAI API key.</p><label>Private planner access code<input id="aiAccessCode" type="password" autocomplete="off" placeholder="Enter access code" /></label><button id="saveAiAccess" class="secondary" type="button">Save access code on this device</button><p id="aiAccessStatus" class="fine-print">Your OpenAI API key must only be stored in the hosting service.</p>
+          <hr/><h3>Notifications</h3><p>Browser reminders work while this app is installed and permitted. Reliable background push can be added as the next upgrade.</p><button id="enableNotifications" class="secondary">Enable browser notifications</button>
+          <hr/><h4>Data backup</h4><div class="button-row"><button id="exportData" class="secondary">Export data</button><label class="secondary file-label">Import data<input id="importData" type="file" accept="application/json" /></label></div><p class="fine-print">Cloud sync shares planner changes after sign-in. Export remains available as a separate backup.</p>
+          <hr/><h4>Erase data</h4><p>Erase classes, personal plans, or assignments separately.</p><div class="erase-actions"><button id="eraseClasses" class="danger" type="button">Erase class timetable</button><button id="erasePersonal" class="danger" type="button">Erase personal events & study blocks</button><button id="eraseAssignments" class="danger" type="button">Erase all assignments</button></div>
+        </div>
       </div></section>
     </main>
   </div>
@@ -200,7 +218,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="venue-data.js?v=26" defer></script>
   <script src="venue-guide.js?v=26" defer></script>
-  <script src="app.js?v=29" defer></script>
+  <script src="app.js?v=30" defer></script>
   <script src="academic-platform.js?v=29" defer></script>
 </body>
 </html>

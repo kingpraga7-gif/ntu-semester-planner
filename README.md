@@ -1,6 +1,12 @@
 # NTU Semester Planner MVP
 
 A dependency-free, responsive Progressive Web App for classes, assignments, personal events, study blocks, reminders and campus navigation.
+## Release 30 local Google-login pilot
+
+This release makes **Continue with Google** the primary cloud-login path. Google handles identity and forgotten-password recovery, so the planner does not need Resend or a purchased sender domain for Google users. Existing email/password accounts remain available and no local or synced planner data is removed. New Google accounts receive a unique internal username automatically.
+
+Before testing a new Google account, run `supabase-google-auth-migration.sql` once and enable the Google provider in Supabase using a Google OAuth web client. The local app is ready for this configuration but the provider must be enabled in the project dashboard.
+
 
 ## Release 29 local public-account and day-navigation pilot
 
@@ -98,19 +104,19 @@ Then open `http://localhost:8080`.
 
 ## Cloud sync setup
 
-The planner keeps a local copy for fast loading and can securely sync the full planner between a laptop and phone with Supabase email/password authentication. Each new account also receives a unique username; the email remains the private sign-in and recovery address. Timetable source photos and the private AI-reader access code are not synced.
+The planner keeps a local copy for fast loading and securely syncs the full planner between a laptop and phone through Supabase. Google is the recommended login because Google handles password recovery without planner-sent email. Existing Supabase email/password accounts continue to work. Timetable source photos and the private AI-reader access code are not synced.
 
 1. Create a Supabase project and open its SQL editor.
-2. Run `supabase-schema.sql`. It adds unique usernames, planner Row Level Security, private per-user storage, owner-only operational metadata and audit controls. Existing users and anonymous local planner data are preserved.
-3. In **Authentication → URL Configuration**, set the deployed Vercel URL as the Site URL and add the deployed URL as an allowed redirect URL for confirmation and password-recovery links.
-4. Keep **Confirm email** enabled for a public launch. The app uses a confirmation link, not a verification-code box.
-5. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) before inviting the public. The built-in Supabase sender is deliberately restricted and rate-limited. A provider such as [Resend](https://resend.com/docs/send-with-supabase-smtp) has a small free tier but requires a sender domain that you control.
-6. A custom app domain is optional: the free `vercel.app` URL can host the app. Buying a domain is normally needed for reliable branded account email, not for running the website itself.
-7. In Vercel project settings, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the Supabase project API settings. An older `SUPABASE_ANON_KEY` also works.
-8. Redeploy only after the schema, redirect URL and SMTP checks are complete. New users create a username, email and password; existing Supabase users can continue signing in with their email and password.
-9. On another device, sign in with the same email and password. When asked which planner to use, choose the cloud planner.
+2. For a fresh project, run `supabase-schema.sql`. For a project that already has Release 29, run only `supabase-google-auth-migration.sql`. Both paths preserve existing users, anonymous browser data and synced planner rows.
+3. In Google Cloud, create or select a project. Open **Google Auth Platform**, configure the app audience, and keep data access to the basic `openid`, `email` and `profile` scopes.
+4. Create an **OAuth client → Web application**. Add the deployed Vercel address and `http://127.0.0.1:4173` as authorised JavaScript origins. Copy the Supabase callback URL shown under **Authentication → Providers → Google** into Google’s authorised redirect URIs.
+5. In Supabase **Authentication → Providers → Google**, enable Google and save the Google Client ID and Client Secret.
+6. In Supabase **Authentication → URL Configuration**, keep the deployed Vercel URL as the Site URL. Add both the deployed URL and `http://127.0.0.1:4173/**` to the redirect allow list while testing locally.
+7. In Vercel project settings, keep `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the Supabase project API settings. An older `SUPABASE_ANON_KEY` also works.
+8. Google login does not require Resend, custom SMTP or a purchased domain. Those are needed only if public users continue creating email/password accounts or requesting email password-reset links.
+9. After redeployment, choose **Continue with Google** on each device and select the same Google account. When asked which planner to use, choose the cloud planner on the second device.
 
-The browser still stores a local copy and JSON export/import remains available as a separate backup. If a device and the cloud contain different planner data at sign-in, the app asks which copy to keep and saves an internal pre-merge backup before downloading the cloud copy. Password-reset requests always return a generic success message so the screen does not reveal whether an email address has an account.
+The browser still stores a local copy and JSON export/import remains available as a separate backup. If a device and the cloud contain different planner data at sign-in, the app asks which copy to keep and saves an internal pre-merge backup before downloading the cloud copy. Google users recover access through Google; legacy email password-reset requests remain generic so the screen does not reveal whether an email address has an account.
 
 ## Daily to-do checklist
 

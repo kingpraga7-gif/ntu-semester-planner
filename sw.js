@@ -1,14 +1,14 @@
-const CACHE = 'ntu-planner-v29-local-pilot';
+const CACHE = 'ntu-planner-v30-google-auth-pilot';
 const ASSETS = [
-  './?release=29',
-  'index.html?v=29',
+  './?release=30',
+  'index.html?v=30',
   'styles.css?v=26',
   'calendar-fixes.css?v=26',
   'photo-import.css?v=26',
   'multi-photo-import.css?v=26',
   'week-data.css?v=26',
   'wish-only.css?v=26',
-  'sync.css?v=29',
+  'sync.css?v=30',
   'venue-guide.css?v=26',
   'day-overview.css?v=26',
   'todo.css?v=26',
@@ -21,7 +21,7 @@ const ASSETS = [
   'data/programme-au-requirements.json',
   'venue-data.js?v=26',
   'venue-guide.js?v=26',
-  'app.js?v=29',
+  'app.js?v=30',
   'manifest.webmanifest?v=26',
   'icon.svg?v=26',
 ];
@@ -50,6 +50,6 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(cache => cache.put(request, copy));
         return response;
       })
-      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=29') || caches.match('index.html?v=29')))
+      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=30') || caches.match('index.html?v=30')))
   );
 });
