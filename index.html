@@ -18,8 +18,8 @@
   <link rel="stylesheet" href="todo.css?v=26" />
   <link rel="stylesheet" href="calendar-colors.css?v=26" />
   <link rel="stylesheet" href="item-form.css?v=26" />
-  <link rel="stylesheet" href="academic-platform.css?v=27" />
-  <link rel="stylesheet" href="academic-platform-overrides.css?v=27" />
+  <link rel="stylesheet" href="academic-platform.css?v=28" />
+  <link rel="stylesheet" href="academic-platform-overrides.css?v=28" />
   <title>NTU Semester Planner</title>
 </head>
 <body>
@@ -102,7 +102,7 @@
 
       <section id="modulesView" class="view">
         <div class="section-title"><div><p class="kicker">PUBLIC NTU CATALOGUE PILOT</p><h2>Explore modules</h2></div><span id="moduleDataFreshness" class="source-badge">Loading source…</span></div>
-        <div class="panel module-toolbar"><label class="module-search">Search by code or title<input id="moduleSearch" type="search" autocomplete="off" placeholder="Try AB1501 or computing" /></label><div id="moduleScope" class="segmented scope-tabs"><button class="active" type="button" data-module-scope="relevant">Relevant to me</button><button type="button" data-module-scope="all">All modules</button><button type="button" data-module-scope="selected">My shortlist</button></div></div>
+        <div class="panel module-toolbar"><label class="module-search">Search by code or title<input id="moduleSearch" type="search" autocomplete="off" placeholder="Try AB1501 or computing" /></label><div id="moduleScope" class="segmented scope-tabs"><button class="active" type="button" data-module-scope="relevant">Relevant to me</button><button type="button" data-module-scope="all">All modules</button><button type="button" data-module-scope="selected">My semester</button></div></div>
         <div class="catalogue-note"><b>Source-aware catalogue.</b><span>Eligibility is a recommendation until curriculum rules are verified with NTU. Registration and vacancies remain in STARS.</span></div>
         <div id="moduleResults" class="module-results"></div>
       </section>
@@ -111,14 +111,17 @@
         <div class="section-title"><div><p class="kicker">CONSTRAINT-BASED PLANNING</p><h2>Plan your semester</h2></div><button id="generatePlans" class="primary" type="button">✦ Generate options</button></div>
         <div class="academic-grid planner-layout">
           <form id="plannerPreferences" class="panel form-panel">
-            <h3>Your preferences</h3><label>Modules to include<select id="plannerModules" name="modules" multiple size="7"></select><small>Shortlist modules in Explore first, then select them here.</small></label>
+            <h3>Your preferences</h3>
+            <div class="planner-selection-head"><div><b id="plannerSelectionCount">0 modules selected</b><small id="plannerSelectionAu">0 AU</small></div><button class="text-button" type="button" data-go="modules">Explore modules →</button></div>
+            <div id="plannerModules" class="planner-module-picker" role="group" aria-label="Modules to include"></div>
+            <small>Click a module to add or remove it. No Ctrl or Command key is needed.</small>
             <div class="form-row"><label>Earliest class<input name="earliest" type="time" value="09:30" /></label><label>Latest finish<input name="latest" type="time" value="18:30" /></label></div>
             <label>Preferred free day<select name="freeDay"><option value="">No preference</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select></label>
             <label class="check-line"><input name="compact" type="checkbox" checked /> Prefer a compact timetable with fewer long gaps</label>
             <label class="check-line"><input name="noExamClash" type="checkbox" checked /> Reject known examination clashes</label>
             <p class="fine-print">The engine checks explicit rules. AI can later translate natural-language preferences, but it should not invent valid combinations.</p>
           </form>
-          <section><div id="planSummary" class="planner-empty panel"><b>Shortlist modules to begin.</b><span>The pilot will compare published indexes and explain why each option fits.</span></div><div id="planResults" class="plan-results"></div></section>
+          <section><div id="planSummary" class="planner-empty panel"><b>Add modules to this semester to begin.</b><span>The planner will compare published indexes and explain why each option fits.</span></div><div id="planResults" class="plan-results"></div></section>
         </div>
       </section>
 
@@ -129,10 +132,10 @@
       </section>
 
       <section id="adminView" class="view">
-        <div class="section-title"><div><p class="kicker">RESTRICTED OPERATIONS</p><h2>Admin overview</h2></div><span class="source-badge warning">Local preview</span></div>
-        <div class="privacy-banner"><b>Privacy boundary</b><span>Admins see account health, consent, last sync and aggregate usage. Personal planner contents are not exposed by default.</span></div>
+        <div class="section-title"><div><p class="kicker">RESTRICTED OPERATIONS</p><h2>Admin overview</h2></div><span class="source-badge">Owner access</span></div>
+        <div class="privacy-banner"><b>Privacy boundary</b><span>The owner sees account health, consent, last sync and aggregate usage. Personal planner contents are not exposed by default.</span></div>
         <div id="adminMetrics" class="admin-metrics"></div>
-        <div class="panel admin-table-wrap"><div class="panel-head"><div><h3>Accounts</h3><p class="fine-print">Preview rows are clearly marked; production access requires a verified admin role and audit logs.</p></div></div><div id="adminAccounts"></div></div>
+        <div class="panel admin-table-wrap"><div class="panel-head"><div><h3>Accounts</h3><p class="fine-print">Only the verified owner account can open this page. Private planner contents stay outside this overview.</p></div></div><div id="adminAccounts"></div></div>
         <div class="academic-grid"><section class="panel form-panel"><h3>Public-data import health</h3><div id="adminImportHealth"></div></section><section class="panel form-panel"><h3>Admin access log</h3><div id="adminAuditLog" class="audit-log"></div></section></div>
       </section>
 
@@ -140,7 +143,7 @@
 
       <section id="settingsView" class="view"><div class="section-title"><div><p class="kicker">YOUR PLANNER</p><h2>Settings</h2></div></div><div class="settings-grid">
         <form id="semesterForm" class="panel form-panel"><h3>Semester dates</h3><label>Semester name<input name="name" required /></label><div class="form-row"><label>Teaching Week 1 starts<input name="start" type="date" required /><small>Choose the Monday of Week 1.</small></label><label>Last teaching day<input name="end" type="date" required /></label></div><div class="form-row"><label>Recess begins<input name="recessStart" type="date" /></label><label>Recess ends<input name="recessEnd" type="date" /></label></div><button class="primary" type="submit">Save semester</button></form>
-        <div class="panel form-panel"><h3>Cloud sync</h3><p id="syncStatus" class="sync-status">Checking cloud sync…</p><div id="syncSignedOut"><label>Email<input id="syncEmail" type="email" autocomplete="email" placeholder="you@example.com" /></label><label>Sync password<input id="syncPassword" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" /></label><div class="button-row"><button id="syncSignIn" class="primary" type="button">Sign in</button><button id="syncSignUp" class="secondary" type="button">Create account</button></div><p class="fine-print">First sign in on this laptop to upload its planner. Then use the same account on your phone.</p></div><div id="syncSignedIn" hidden><div class="sync-account"><span>Signed in as</span><strong id="syncUserEmail"></strong></div><div class="button-row"><button id="syncNow" class="primary" type="button">Sync now</button><button id="syncSignOut" class="secondary" type="button">Sign out</button></div></div><hr/><h3>AI timetable reader</h3><p>The paid reader works after the app is securely deployed. Enter the private access code created for your planner—not your OpenAI API key.</p><label>Private planner access code<input id="aiAccessCode" type="password" autocomplete="off" placeholder="Enter access code" /></label><button id="saveAiAccess" class="secondary" type="button">Save access code on this device</button><p id="aiAccessStatus" class="fine-print">Your OpenAI API key must only be stored in the hosting service.</p><hr/><h3>Notifications</h3><p>Browser reminders work while this app is installed and permitted. Reliable background push can be added as the next upgrade.</p><button id="enableNotifications" class="secondary">Enable browser notifications</button><hr/><h4>Data backup</h4><div class="button-row"><button id="exportData" class="secondary">Export data</button><label class="secondary file-label">Import data<input id="importData" type="file" accept="application/json" /></label></div><p class="fine-print">Cloud sync shares planner changes after sign-in. Export remains available as a separate backup.</p><hr/><h4>Erase data</h4><p>Erase classes, personal plans, or assignments separately.</p><div class="erase-actions"><button id="eraseClasses" class="danger" type="button">Erase class timetable</button><button id="erasePersonal" class="danger" type="button">Erase personal events & study blocks</button><button id="eraseAssignments" class="danger" type="button">Erase all assignments</button></div></div>
+        <div class="panel form-panel"><h3>Cloud sync</h3><p id="syncStatus" class="sync-status">Checking cloud sync…</p><div id="syncSignedOut"><label>Email<input id="syncEmail" type="email" autocomplete="email" placeholder="you@example.com" /></label><label>Sync password<input id="syncPassword" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" /></label><div class="button-row"><button id="syncSignIn" class="primary" type="button">Sign in</button><button id="syncSignUp" class="secondary" type="button">Create account</button></div><p class="fine-print">This build expects Confirm email to be turned off in Supabase. Account creation then signs in immediately—no verification code—and the same account can sync your phone and laptop.</p></div><div id="syncSignedIn" hidden><div class="sync-account"><span>Signed in as</span><strong id="syncUserEmail"></strong></div><div class="button-row"><button id="syncNow" class="primary" type="button">Sync now</button><button id="syncSignOut" class="secondary" type="button">Sign out</button></div></div><hr/><h3>AI timetable reader</h3><p>The paid reader works after the app is securely deployed. Enter the private access code created for your planner—not your OpenAI API key.</p><label>Private planner access code<input id="aiAccessCode" type="password" autocomplete="off" placeholder="Enter access code" /></label><button id="saveAiAccess" class="secondary" type="button">Save access code on this device</button><p id="aiAccessStatus" class="fine-print">Your OpenAI API key must only be stored in the hosting service.</p><hr/><h3>Notifications</h3><p>Browser reminders work while this app is installed and permitted. Reliable background push can be added as the next upgrade.</p><button id="enableNotifications" class="secondary">Enable browser notifications</button><hr/><h4>Data backup</h4><div class="button-row"><button id="exportData" class="secondary">Export data</button><label class="secondary file-label">Import data<input id="importData" type="file" accept="application/json" /></label></div><p class="fine-print">Cloud sync shares planner changes after sign-in. Export remains available as a separate backup.</p><hr/><h4>Erase data</h4><p>Erase classes, personal plans, or assignments separately.</p><div class="erase-actions"><button id="eraseClasses" class="danger" type="button">Erase class timetable</button><button id="erasePersonal" class="danger" type="button">Erase personal events & study blocks</button><button id="eraseAssignments" class="danger" type="button">Erase all assignments</button></div></div>
       </div></section>
     </main>
   </div>
@@ -151,12 +154,44 @@
   <dialog id="venueDialog" class="venue-dialog"><div id="venueDialogContent"></div></dialog>
   <dialog id="moduleDialog" class="academic-dialog"><div id="moduleDialogContent"></div></dialog>
   <dialog id="examDialog" class="academic-dialog"><form id="examForm" class="form-panel"><div class="dialog-head"><div><p class="kicker">PERSONAL ASSESSMENT</p><h2>Add exam or test</h2></div><button class="close" type="button" data-close-exam aria-label="Close">×</button></div><label>Title<input name="title" required maxlength="140" placeholder="e.g. Midterm quiz" /></label><label>Module code<input name="module" maxlength="20" placeholder="e.g. AB1501" /></label><div class="form-row"><label>Date<input name="date" type="date" required /></label><label>Start time<input name="startTime" type="time" /></label></div><div class="form-row"><label>End time<input name="endTime" type="time" /></label><label>Venue<input name="venue" maxlength="120" /></label></div><div class="dialog-actions"><span></span><button class="secondary" type="button" data-close-exam>Cancel</button><button class="primary" type="submit">Save assessment</button></div></form></dialog>
-  <dialog id="consentDialog" class="academic-dialog consent-dialog"><form id="consentForm"><div class="dialog-head"><div><p class="kicker">BEFORE CLOUD SIGN-UP</p><h2>Your data, your choice</h2></div></div><p>Cloud accounts store your planner and academic profile so they can sync across devices. You can use the planner locally without an account.</p><div class="consent-summary"><article><b>We store</b><span>Email account, planner entries, academic profile, consent record and sync activity.</span></article><article><b>We do not need</b><span>Your NTU password. Never enter it into this app.</span></article><article><b>Admins normally see</b><span>Account health and aggregate activity—not private planner content.</span></article></div><label class="check-line"><input name="privacy" type="checkbox" required /> I have read the privacy summary and consent to cloud storage for the stated purposes.</label><label class="check-line"><input name="accuracy" type="checkbox" required /> I understand this is a planning aid and official NTU systems remain the source of truth.</label><label class="check-line optional"><input name="analytics" type="checkbox" /> I optionally allow de-identified product analytics to improve the app.</label><div class="dialog-actions"><button id="declineConsent" class="secondary" type="button">Continue locally</button><span></span><button class="primary" type="submit">Agree and continue</button></div><p class="fine-print">Consent version 1.0 · You can withdraw optional analytics or delete cloud data later.</p></form></dialog>
+  <dialog id="onboardingDialog" class="academic-dialog onboarding-dialog">
+    <form id="onboardingForm">
+      <div class="onboarding-progress" aria-label="Setup progress"><i></i><i></i><i></i><i></i><i></i></div>
+      <p id="onboardingStepLabel" class="kicker">WELCOME · STEP 1 OF 5</p>
+      <h2 id="onboardingTitle">Everything NTU, in one calm place.</h2>
+      <section class="onboarding-step" data-onboarding-step="0">
+        <div class="onboarding-hero-mark">N</div><p>Your classes, modules, AUs, assignments and campus information can live together here.</p>
+        <div class="onboarding-points"><span>✓ Existing planner data stays untouched</span><span>✓ An account is optional</span><span>✓ You can change these details later</span></div>
+      </section>
+      <section class="onboarding-step" data-onboarding-step="1" hidden>
+        <div class="form-row"><label>Preferred name<input name="preferredName" maxlength="80" placeholder="What should we call you?" /></label><label>Intake year<select name="intakeYear"><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option></select></label></div>
+        <label>Faculty<select name="faculty"><option value="NBS">Nanyang Business School</option><option value="CCDS">College of Computing and Data Science</option><option value="COE">College of Engineering</option><option value="COS">College of Science</option><option value="CASS">Humanities, Arts and Social Sciences</option><option value="NIE">National Institute of Education</option><option value="LKC">LKCMedicine</option><option value="OTHER">Other / not listed</option></select></label>
+        <label>Course or programme<input name="programme" required maxlength="120" placeholder="e.g. Business and Computing" /></label>
+      </section>
+      <section class="onboarding-step" data-onboarding-step="2" hidden>
+        <div class="form-row"><label>Current study year<select name="studyYear"><option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option><option value="5">Year 5+</option></select></label><label>Pathway<select name="pathway"><option value="single">Single degree</option><option value="double">Double degree</option><option value="second-major">Second major</option><option value="minor">Minor</option><option value="custom">Other combination</option></select></label></div>
+        <label>Major, minor or specialisation<input name="additionalPathway" maxlength="120" placeholder="Optional" /></label>
+        <div class="form-row"><label>Total degree requirement (AU)<input name="totalRequiredAu" type="number" min="1" max="300" value="132" required /></label><label>AUs already completed<input name="completedAu" type="number" min="0" max="300" value="0" required /></label></div>
+      </section>
+      <section class="onboarding-step" data-onboarding-step="3" hidden>
+        <div class="form-row"><label>Earliest preferred class<input name="earliest" type="time" value="09:30" /></label><label>Latest preferred finish<input name="latest" type="time" value="18:30" /></label></div>
+        <label>Preferred free day<select name="freeDay"><option value="">No preference</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select></label>
+        <label class="check-line"><input name="compact" type="checkbox" checked /> Prefer fewer long gaps between classes</label>
+      </section>
+      <section class="onboarding-step" data-onboarding-step="4" hidden>
+        <div class="onboarding-choice"><b>Start locally—free and private</b><span>Your planner stays in this browser. You can turn on phone/laptop sync later in Settings.</span></div>
+        <div class="onboarding-choice muted"><b>Cloud sync is optional</b><span>If you choose it later, the app will ask for consent before account sign-in or creation.</span></div>
+        <p class="fine-print">This planner is an independent planning aid. Official NTU systems remain the source of truth.</p>
+      </section>
+      <div class="dialog-actions onboarding-actions"><button id="onboardingLater" class="text-button" type="button">Set up later</button><button id="onboardingBack" class="secondary" type="button" hidden>Back</button><span></span><button id="onboardingNext" class="primary" type="button">Get started</button><button id="onboardingFinish" class="primary" type="submit" hidden>Finish setup</button></div>
+    </form>
+  </dialog>
+  <dialog id="consentDialog" class="academic-dialog consent-dialog"><form id="consentForm"><div class="dialog-head"><div><p class="kicker">BEFORE CLOUD SIGN-UP</p><h2>Your data, your choice</h2></div></div><p>Cloud accounts store your planner and academic profile so they can sync across devices. You can use the planner locally without an account.</p><div class="consent-summary"><article><b>We store</b><span>Email account, planner entries, academic profile, consent record and sync activity.</span></article><article><b>We do not need</b><span>Your NTU password. Never enter it into this app.</span></article><article><b>The owner normally sees</b><span>Account health and aggregate activity—not private planner content.</span></article></div><label class="check-line"><input name="privacy" type="checkbox" required /> I have read the privacy summary and consent to cloud storage for the stated purposes.</label><label class="check-line"><input name="accuracy" type="checkbox" required /> I understand this is a planning aid and official NTU systems remain the source of truth.</label><label class="check-line optional"><input name="analytics" type="checkbox" /> I optionally allow de-identified product analytics to improve the app.</label><div class="dialog-actions"><button id="declineConsent" class="secondary" type="button">Continue locally</button><span></span><button class="primary" type="submit">Agree and continue</button></div><p class="fine-print">Consent version 1.0 · You can withdraw optional analytics or delete cloud data later.</p></form></dialog>
   <div id="toast" role="status"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="venue-data.js?v=26" defer></script>
   <script src="venue-guide.js?v=26" defer></script>
-  <script src="app.js?v=27" defer></script>
-  <script src="academic-platform.js?v=27" defer></script>
+  <script src="app.js?v=28" defer></script>
+  <script src="academic-platform.js?v=28" defer></script>
 </body>
 </html>

@@ -11,7 +11,29 @@ const sample={semester:{name:'AY 2026/27 · Sem 1',start:'2026-08-10',end:'2026-
  {id:'a2',type:'assignment',title:'Case Analysis',module:'AB1201',date:'2026-08-21',endTime:'17:00',reminder:1440},
  {id:'s1',type:'study',title:'Review lecture notes',module:'SC1003',date:'2026-08-11',startTime:'17:00',endTime:'18:30',location:'Lee Wee Nam Library',reminder:10}
 ]};
-const storage={key:'ntu-planner-v1',exists(){return localStorage.getItem(this.key)!==null},load(){try{return JSON.parse(localStorage.getItem(this.key))||structuredClone(sample)}catch{return structuredClone(sample)}},save(data,upload=true){data.syncMeta={...(data.syncMeta||{}),modifiedAt:new Date().toISOString()};localStorage.setItem(this.key,JSON.stringify(data));if(upload)syncEngine?.queueUpload()}};
+const DATA_VERSION=28;
+const PRE_UPDATE_BACKUP_KEY='ntu-planner-backup-before-v28';
+const freshPlanner=()=>({semester:structuredClone(sample.semester),items:[],appMeta:{dataVersion:DATA_VERSION,installation:'new',createdAt:new Date().toISOString()},academic:{onboarding:{status:'new',completed:false}}});
+const storage={
+  key:'ntu-planner-v1',
+  exists(){return localStorage.getItem(this.key)!==null},
+  migrate(data,{existing=true,backup=true}={}){
+    const planner=data&&data.semester&&Array.isArray(data.items)?data:freshPlanner(),previousVersion=Number(planner.appMeta?.dataVersion)||1;
+    if(existing&&backup&&previousVersion<DATA_VERSION&&!localStorage.getItem(PRE_UPDATE_BACKUP_KEY))localStorage.setItem(PRE_UPDATE_BACKUP_KEY,JSON.stringify(planner));
+    planner.appMeta={...(planner.appMeta||{}),dataVersion:DATA_VERSION,installation:planner.appMeta?.installation||(existing?'legacy':'new'),migratedAt:previousVersion<DATA_VERSION?new Date().toISOString():(planner.appMeta?.migratedAt||null)};
+    planner.academic??={};
+    planner.academic.onboarding??={status:existing?'legacy-pending':'new',completed:false};
+    planner.items=Array.isArray(planner.items)?planner.items:[];
+    return planner;
+  },
+  load(){
+    const raw=localStorage.getItem(this.key);
+    if(!raw){const planner=freshPlanner();localStorage.setItem(this.key,JSON.stringify(planner));return planner}
+    try{const planner=this.migrate(JSON.parse(raw),{existing:true});localStorage.setItem(this.key,JSON.stringify(planner));return planner}
+    catch{localStorage.setItem(`ntu-planner-unreadable-${Date.now()}`,raw);const planner=freshPlanner();localStorage.setItem(this.key,JSON.stringify(planner));return planner}
+  },
+  save(data,upload=true){data.syncMeta={...(data.syncMeta||{}),modifiedAt:new Date().toISOString()};localStorage.setItem(this.key,JSON.stringify(data));if(upload)syncEngine?.queueUpload()}
+};
 let state=storage.load(),calendarDate=new Date(),selectedTimetablePhotos=[],extractedTimetableClasses=[],selectedCalendarDay='',dayEditMode=false,todoFilter='open';
 window.getPlannerState=()=>state;
 const AI_ACCESS_STORAGE_KEY='ntu-planner-ai-access-v1';
@@ -38,15 +60,16 @@ const syncEngine={
     }catch(error){this.ready=true;this.error=error.message;renderSyncUI()}
   },
   async handleSession(session){
-    const next=session?.user||null;if(next?.id===this.user?.id)return;
+    const next=session?.user||null;if(next?.id===this.user?.id){window.dispatchEvent(new CustomEvent('planner-auth-changed',{detail:{user:next}}));return}
     this.user=next;if(this.user)await this.connect();else{this.unsubscribe();this.ready=true;renderSyncUI()}
+    window.dispatchEvent(new CustomEvent('planner-auth-changed',{detail:{user:next}}));
   },
   async signUp(email,password){
     if(!this.client)return toast('Cloud sync is still being configured');
     setSyncBusy(true,'Creating your secure sync account…');
     const {data,error}=await this.client.auth.signUp({email,password});
     setSyncBusy(false);if(error)return toast(error.message);
-    if(!data.session){$('#syncStatus').textContent='Check your email and confirm the account, then sign in here.';return toast('Confirmation email sent')}
+    if(!data.session){$('#syncStatus').textContent='Account created, but email confirmation is still enabled in Supabase. The project owner must turn off Confirm email before password sign-up can be immediate.';return toast('Account created; confirmation setting still needs updating')}
     toast('Account created. Connecting your planner…')
   },
   async signIn(email,password){
@@ -55,7 +78,7 @@ const syncEngine={
     const {error}=await this.client.auth.signInWithPassword({email,password});
     if(error){setSyncBusy(false);return toast(error.message)}
   },
-  async signOut(){if(this.client)await this.client.auth.signOut();this.user=null;this.unsubscribe();renderSyncUI();toast('Signed out. Local data stays on this device')},
+  async signOut(){if(this.client)await this.client.auth.signOut();this.user=null;this.unsubscribe();renderSyncUI();window.dispatchEvent(new CustomEvent('planner-auth-changed',{detail:{user:null}}));toast('Signed out. Local data stays on this device')},
   async connect(){
     setSyncBusy(false);this.ready=false;renderSyncUI();
     const {data,error}=await this.client.from('planner_state').select('data,updated_at,device_id').eq('user_id',this.user.id).maybeSingle();
@@ -68,7 +91,7 @@ const syncEngine={
       }
       if(useCloud){
         if(contentsDiffer)localStorage.setItem(`ntu-planner-before-cloud-${Date.now()}`,JSON.stringify(state));
-        state=data.data;state.syncMeta={...(state.syncMeta||{}),owner:this.user.id,cloudUpdatedAt:data.updated_at};
+        state=storage.migrate(data.data,{existing:true,backup:false});state.syncMeta={...(state.syncMeta||{}),owner:this.user.id,cloudUpdatedAt:data.updated_at};
         this.lastCloudUpdate=data.updated_at||'';storage.save(state,false);render();toast('Your cloud planner is now on this device');
       }else{
         state.syncMeta={...(state.syncMeta||{}),owner:this.user.id};storage.save(state,false);await this.upload(true);toast('This device\'s planner replaced the cloud copy')
@@ -82,7 +105,7 @@ const syncEngine={
     this.unsubscribe();
     this.channel=this.client.channel(`planner-${this.user.id}`).on('postgres_changes',{event:'UPDATE',schema:'public',table:'planner_state',filter:`user_id=eq.${this.user.id}`},payload=>{
       const row=payload.new;if(!validPlanner(row?.data)||row.device_id===deviceId||row.updated_at===this.lastCloudUpdate)return;
-      state=row.data;state.syncMeta={...(state.syncMeta||{}),owner:this.user.id,cloudUpdatedAt:row.updated_at};this.lastCloudUpdate=row.updated_at;storage.save(state,false);render();toast('Planner updated from your other device')
+      state=storage.migrate(row.data,{existing:true,backup:false});state.syncMeta={...(state.syncMeta||{}),owner:this.user.id,cloudUpdatedAt:row.updated_at};this.lastCloudUpdate=row.updated_at;storage.save(state,false);render();toast('Planner updated from your other device')
     }).subscribe()
   },
   unsubscribe(){if(this.channel&&this.client)this.client.removeChannel(this.channel);this.channel=null},
@@ -280,6 +303,6 @@ $('#saveAiAccess').onclick=()=>{const value=$('#aiAccessCode').value.trim();if(!
 $('#prevMonth').onclick=()=>{calendarDate.setMonth(calendarDate.getMonth()-1);renderCalendar()};$('#nextMonth').onclick=()=>{calendarDate.setMonth(calendarDate.getMonth()+1);renderCalendar()};$('#todayMonth').onclick=()=>{calendarDate=new Date();renderCalendar()};
 $('#enableNotifications').onclick=async()=>{if(!('Notification'in window))return toast('Notifications are not supported in this browser');const p=await Notification.requestPermission();toast(p==='granted'?'Notifications enabled':'Notification permission was not granted');$('#notificationDot').style.display=p==='granted'?'block':'none'};
 $('#exportData').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='ntu-planner-backup.json';a.click();URL.revokeObjectURL(a.href)};
-$('#importData').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!data.semester||!Array.isArray(data.items))throw Error();state=data;storage.save(state);render();toast('Planner data imported')}catch{toast('That backup file is not valid')}};
+$('#importData').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!data.semester||!Array.isArray(data.items))throw Error();localStorage.setItem(`ntu-planner-before-import-${Date.now()}`,JSON.stringify(state));state=storage.migrate(data,{existing:true,backup:false});storage.save(state);render();toast('Planner data imported safely')}catch{toast('That backup file is not valid')}};
 $('#photoImportButton').onclick=openPhotoImport;$('#closePhotoImport').onclick=$('#cancelPhotoImport').onclick=closePhotoImport;$('#photoImportDialog').addEventListener('click',e=>{if(e.target===$('#photoImportDialog'))closePhotoImport()});$('#timetablePhoto').onchange=e=>chooseTimetablePhotos(e.target.files);$('#changePhoto').onclick=()=>$('#timetablePhoto').click();$('#photoPreviews').onclick=e=>{const remove=e.target.closest('.remove-photo');if(!remove)return;selectedTimetablePhotos.splice(+remove.dataset.photoIndex,1);renderPhotoSelection()};$('#analysePhoto').onclick=analyseTimetablePhoto;$('#addExtractedClass').onclick=()=>{extractedTimetableClasses.push({id:uid(),module:'',title:'',day:'Monday',startTime:'',endTime:'',location:'',reminder:30});renderExtracted()};$('#extractedClasses').onclick=e=>{const button=e.target.closest('.remove-extracted');if(!button)return;const row=button.closest('.ocr-class-row');extractedTimetableClasses=extractedTimetableClasses.filter(i=>i.id!==row.dataset.importId);row.remove();if(!$('#extractedClasses').children.length)renderExtracted()};$('#replaceClasses').onclick=replaceClassesFromPhoto;
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=27').catch(()=>{});render();syncEngine.init();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=28').catch(()=>{});render();syncEngine.init();

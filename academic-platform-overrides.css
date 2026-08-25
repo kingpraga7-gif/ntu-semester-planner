@@ -5,3 +5,256 @@
 .sidebar .brand {
   margin-bottom: 20px;
 }
+
+.profile-setup-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid #d8e7df;
+  border-radius: 14px;
+  background: #eef6f2;
+}
+
+.profile-setup-banner > div {
+  flex: 1;
+}
+
+.profile-setup-banner b,
+.profile-setup-banner span {
+  display: block;
+}
+
+.profile-setup-banner span {
+  margin-top: 2px;
+  color: #5f7168;
+  font-size: 12px;
+}
+
+.planner-selection-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 8px;
+}
+
+.planner-selection-head b,
+.planner-selection-head small {
+  display: block;
+}
+
+.planner-module-picker {
+  display: grid;
+  gap: 7px;
+  max-height: 330px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.planner-module-toggle {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #dde6e1;
+  border-radius: 11px;
+  background: #fff;
+  color: #263c33;
+  text-align: left;
+  cursor: pointer;
+}
+
+.planner-module-toggle:hover {
+  border-color: #90b9a5;
+}
+
+.planner-module-toggle.selected {
+  border-color: #174d3a;
+  background: #eaf4ef;
+}
+
+.planner-module-toggle i {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #b8c8c0;
+  border-radius: 7px;
+  background: #fff;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.planner-module-toggle.selected i {
+  border-color: #174d3a;
+  background: #174d3a;
+  color: #fff;
+}
+
+.planner-module-toggle strong,
+.planner-module-toggle small {
+  display: block;
+}
+
+.planner-module-toggle small {
+  overflow: hidden;
+  color: #617169;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.planner-module-toggle > span:last-child {
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.planner-working {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.planner-working::before {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #b9d0c4;
+  border-top-color: #174d3a;
+  border-radius: 50%;
+  content: "";
+  animation: planner-spin .7s linear infinite;
+}
+
+@keyframes planner-spin {
+  to { transform: rotate(360deg); }
+}
+
+.onboarding-dialog {
+  width: min(660px, calc(100vw - 24px));
+}
+
+.onboarding-dialog form {
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+}
+
+.onboarding-progress {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-bottom: 24px;
+}
+
+.onboarding-progress i {
+  height: 5px;
+  border-radius: 5px;
+  background: #e2e9e5;
+}
+
+.onboarding-progress i.active {
+  background: #1e6248;
+}
+
+.onboarding-dialog h2 {
+  margin: 6px 0 20px;
+  font: 500 32px Georgia, serif;
+}
+
+.onboarding-step {
+  flex: 1;
+}
+
+.onboarding-step > p {
+  color: #53675d;
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.onboarding-hero-mark {
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  margin: 12px 0 22px;
+  border-radius: 22px;
+  background: #174d3a;
+  color: #fff;
+  font: 42px Georgia, serif;
+  box-shadow: 0 18px 35px rgba(23, 77, 58, .2);
+}
+
+.onboarding-points {
+  display: grid;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.onboarding-points span,
+.onboarding-choice {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #eef6f2;
+  color: #315747;
+}
+
+.onboarding-choice {
+  margin-bottom: 10px;
+}
+
+.onboarding-choice b,
+.onboarding-choice span {
+  display: block;
+}
+
+.onboarding-choice span {
+  margin-top: 4px;
+  color: #5c6f65;
+  font-size: 13px;
+}
+
+.onboarding-choice.muted {
+  background: #f5f5f1;
+}
+
+.onboarding-actions {
+  margin-top: 20px;
+}
+
+@media (max-width: 700px) {
+  .profile-setup-banner {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .profile-setup-banner button {
+    width: 100%;
+  }
+
+  .planner-module-picker {
+    max-height: none;
+  }
+
+  .planner-module-toggle {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+  }
+
+  .onboarding-dialog form {
+    min-height: min(620px, calc(100vh - 30px));
+  }
+
+  .onboarding-dialog h2 {
+    font-size: 27px;
+  }
+
+  .onboarding-actions {
+    position: sticky;
+    bottom: 0;
+    padding-top: 10px;
+    background: #fff;
+  }
+}

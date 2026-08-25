@@ -2,17 +2,19 @@
 
 A dependency-free, responsive Progressive Web App for classes, assignments, personal events, study blocks, reminders and campus navigation.
 
-## Release 27 local academic-platform pilot
+## Release 28 local academic-platform pilot
 
 This branch adds an NTUMods-style academic layer without removing the existing planner:
 
 - student profile, degree-AU estimate and completed-semester history;
 - a searchable catalogue of 1,125 public NTU modules for AY 2026/27 Semester 1;
 - module details with published indexes, class types, days, exact times, venues and teaching-week remarks;
-- relevant/all/shortlisted module views (the relevant view is a labelled pilot suggestion, not an official eligibility check);
-- a constraint-based semester planner that rejects class clashes and ranks options by preferred hours, free day and compactness;
+- relevant/all/semester module views with click-to-add selection that works one module at a time on phones and desktops;
+- a scalable, clash-pruned semester planner with no six-module cap that ranks options by preferred hours, free day and compactness;
 - an exam and assessment timeline that keeps official, personal and assignment items visually distinct;
-- a privacy-limited admin overview for consent, account health, source freshness and audit events; and
+- an owner-only admin overview for consent, account health, source freshness and audit events;
+- a friendly five-step first-use setup for profile, degree AUs and timetable preferences;
+- migration-safe local storage with a pre-update backup that keeps existing anonymous users’ planner data; and
 - consent-before-cloud-sign-up with optional analytics separated from required cloud-storage consent.
 
 The pilot runs only on the local `local-academic-platform-pilot` branch. It has not been deployed to the live Vercel project and the expanded Supabase schema has not been applied to the production database.
@@ -34,7 +36,7 @@ The generated snapshot is `data/modules-2026-s1.json` and includes source proven
 - The planner is deterministic rather than generative AI: it compares published indexes, rejects overlaps and ranks valid choices. An AI explanation layer can be added later without letting AI invent class times.
 - Reddit reviews are not copied into this release. A future review feature needs source permission, attribution, moderation, freshness controls and protection against treating anonymous opinions as facts.
 - Location-video routes are not included until the team supplies and approves the videos, consent releases and storage policy.
-- Admins do not receive passwords and are not granted access to `planner_state.data`. Production support access to private content would require a separate, user-authorised and fully audited workflow.
+- Only a database account explicitly assigned the `owner` role can see the Admin page. The owner does not receive passwords and is not granted access to `planner_state.data`. Any future support access to private content requires a separate, user-authorised and fully audited workflow.
 
 The database additions in `supabase-schema.sql` create operational profile metadata, explicit admin roles and an audit log while preserving per-user Row Level Security for private planner data. The app owner must be added to `app_admins` through a trusted server-side/admin process; self-promotion is deliberately impossible.
 
@@ -95,10 +97,10 @@ Then open `http://localhost:8080`.
 The planner keeps a local copy for fast loading and can securely sync the full planner between a laptop and phone with Supabase email/password sign-in. Timetable source photos and the private AI-reader access code are not synced.
 
 1. Create a Supabase project and open its SQL editor.
-2. Run `supabase-schema.sql`. It creates the planner table, enables Row Level Security, and restricts each account to its own row.
-3. In Vercel project settings, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the Supabase project API settings. An older `SUPABASE_ANON_KEY` also works.
-4. Redeploy the project.
-5. In the deployed planner, open **Settings → Cloud sync**. Create an account on the laptop first so its existing planner becomes the cloud copy. Confirm the email if requested.
+2. Run `supabase-schema.sql`. It creates the planner table, enables Row Level Security, restricts each account to its own private planner row, and restricts account-metadata administration to the `owner` role.
+3. In Supabase Authentication settings, open the Email provider and turn off **Confirm email**. This removes the verification-code step; users still sign in with their own email and password.
+4. In Vercel project settings, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the Supabase project API settings. An older `SUPABASE_ANON_KEY` also works.
+5. Redeploy the project. In the planner, open **Settings → Cloud sync** and create an account on the laptop first so its existing planner becomes the cloud copy. With Confirm email off, account creation signs in immediately.
 6. Sign in with the same email and password on the phone. When asked which planner to use, choose the cloud planner.
 
 The browser still stores a local copy and JSON export/import remains available as a separate backup. If a device and the cloud contain different planner data at sign-in, the app asks which copy to keep and saves an internal pre-merge backup before downloading the cloud copy.
