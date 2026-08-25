@@ -13,7 +13,7 @@ This is an independent pilot unless NTU confirms otherwise in writing. Users mus
 
 ## Data handled
 
-Cloud users may provide an account email; preferred name; faculty, programme, intake, study year and pathway; self-entered AU history; classes, assignments, assessments, events, study blocks, tasks, locations and reminder settings; consent choices; and limited account/sync health metadata.
+Cloud users may provide a unique username and private account/recovery email; preferred name; faculty, programme, intake, study year and pathway; self-entered AU history; classes, assignments, assessments, events, study blocks, tasks, locations and reminder settings; consent choices; and limited account/sync health metadata.
 
 When a user starts the timetable-image reader, the images are sent to the configured AI service for that request. The app does not intentionally write the uploaded image to its planner database. The final notice must document the processor's handling and retention from the actual service agreement and configuration.
 
@@ -29,7 +29,7 @@ The architecture may use Supabase for database/authentication, Vercel for hostin
 
 ## Admin boundary
 
-Routine admins may see account label/email, programme metadata, consent version, account health, last activity and aggregate metrics. They do not receive passwords and have no database policy granting access to private planner contents.
+The verified owner may see username/account label, programme metadata, consent version, account health, last activity and aggregate metrics. The current owner overview does not expose login emails, passwords or private planner contents.
 
 Any future private-content support access must have a specific reason, appropriate user authorisation, least privilege, an expiry and an audit record. Bulk browsing of student schedules is prohibited.
 

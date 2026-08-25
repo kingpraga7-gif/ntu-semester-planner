@@ -36,6 +36,8 @@ end $$;
 -- planner content so an administrator does not need broad access to planner_state.data.
 create table if not exists public.user_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
+  username text,
+  username_normalized text,
   preferred_name text,
   faculty text,
   programme text,
@@ -47,6 +49,69 @@ create table if not exists public.user_profiles (
   created_at timestamptz not null default now(),
   last_seen_at timestamptz not null default now()
 );
+
+-- Safe upgrade for projects that created user_profiles before usernames existed.
+alter table public.user_profiles add column if not exists username text;
+alter table public.user_profiles add column if not exists username_normalized text;
+create unique index if not exists user_profiles_username_unique
+on public.user_profiles(username_normalized)
+where username_normalized is not null;
+
+do $$ begin
+  alter table public.user_profiles add constraint user_profiles_username_format
+  check (username_normalized is null or username_normalized ~ '^[a-z0-9_]{3,24}$');
+exception when duplicate_object then null;
+end $$;
+
+-- Availability reveals only whether a username is free, never an email address.
+create or replace function public.username_available(candidate text)
+returns boolean language sql stable security definer set search_path=public
+as $$
+  select lower(trim(candidate)) ~ '^[a-z0-9_]{3,24}$'
+    and not exists(
+      select 1 from public.user_profiles
+      where username_normalized=lower(trim(candidate))
+    )
+$$;
+revoke all on function public.username_available(text) from public;
+grant execute on function public.username_available(text) to anon, authenticated;
+
+-- Create the matching private profile atomically when Supabase creates the login.
+create or replace function public.handle_new_auth_user()
+returns trigger language plpgsql security definer set search_path=public
+as $$
+declare
+  chosen_username text := nullif(trim(new.raw_user_meta_data->>'username'),'');
+  normalized text := lower(nullif(trim(new.raw_user_meta_data->>'username_normalized'),''));
+begin
+  if normalized is null or normalized !~ '^[a-z0-9_]{3,24}$' then
+    raise exception 'A valid unique username is required';
+  end if;
+  insert into public.user_profiles(user_id,username,username_normalized)
+  values(new.id,chosen_username,normalized)
+  on conflict(user_id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created_create_profile on auth.users;
+create trigger on_auth_user_created_create_profile
+after insert on auth.users
+for each row execute procedure public.handle_new_auth_user();
+
+create or replace function public.protect_profile_username()
+returns trigger language plpgsql set search_path=public
+as $$
+begin
+  if old.username_normalized is not null and new.username_normalized is distinct from old.username_normalized then
+    raise exception 'Username cannot be changed from the planner';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists protect_profile_username_update on public.user_profiles;
+create trigger protect_profile_username_update before update on public.user_profiles
+for each row execute procedure public.protect_profile_username();
 
 -- After creating your own account, assign only that trusted account in the SQL editor:
 -- insert into public.app_admins(user_id,role) select id,'owner' from auth.users where email='YOUR_EMAIL' on conflict(user_id) do update set role='owner';

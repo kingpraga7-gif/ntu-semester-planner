@@ -18,3 +18,14 @@
 
 .sync-account span { font-size: 11px; color: var(--muted); }
 .sync-account strong { overflow-wrap: anywhere; }
+
+.auth-mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 14px 0 18px; padding: 4px; border: 1px solid var(--line); border-radius: 11px; background: #f3f5f2; }
+.auth-mode-tabs button { padding: 9px 12px; border: 0; border-radius: 8px; background: transparent; color: #5e7167; font: inherit; font-weight: 750; cursor: pointer; }
+.auth-mode-tabs button.active { background: #fff; color: var(--ink); box-shadow: 0 2px 9px rgba(20,55,43,.08); }
+.auth-form { display: grid; }
+.auth-form[hidden] { display: none; }
+.auth-form > .primary { width: 100%; }
+.auth-form > .text-button { justify-self: center; margin-top: 10px; padding: 6px; }
+.auth-form label small { color: var(--muted); font-weight: 500; line-height: 1.45; }
+.sync-account small { color: var(--muted); overflow-wrap: anywhere; }
+.password-reset-dialog { width: min(500px, calc(100vw - 24px)); }

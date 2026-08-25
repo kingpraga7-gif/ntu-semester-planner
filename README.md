@@ -2,7 +2,7 @@
 
 A dependency-free, responsive Progressive Web App for classes, assignments, personal events, study blocks, reminders and campus navigation.
 
-## Release 28 local academic-platform pilot
+## Release 29 local public-account and day-navigation pilot
 
 This branch adds an NTUMods-style academic layer without removing the existing planner:
 
@@ -14,8 +14,12 @@ This branch adds an NTUMods-style academic layer without removing the existing p
 - an exam and assessment timeline that keeps official, personal and assignment items visually distinct;
 - an owner-only admin overview for consent, account health, source freshness and audit events;
 - a friendly five-step first-use setup for profile, degree AUs and timetable preferences;
-- migration-safe local storage with a pre-update backup that keeps existing anonymous users’ planner data; and
-- consent-before-cloud-sign-up with optional analytics separated from required cloud-storage consent.
+- migration-safe local storage with a pre-update backup that keeps existing anonymous users’ planner data;
+- consent-before-cloud-sign-up with optional analytics separated from required cloud-storage consent;
+- a focused class schedule that opens on today, filters out classes that do not run on the selected teaching date, and moves one day at a time;
+- direct day navigation between the class schedule and the calendar day overview;
+- unique usernames, email/password sign-in, confirmation links and email password recovery; and
+- source-aware AU suggestions for exact programme, intake and pathway matches, with a permanent student override and a link to the official source.
 
 The pilot runs only on the local `local-academic-platform-pilot` branch. It has not been deployed to the live Vercel project and the expanded Supabase schema has not been applied to the production database.
 
@@ -60,7 +64,7 @@ Under **Settings → Erase data**, class timetable data, personal events/study b
 
 ## Calendar controls
 
-Tapping a date opens a read-only day overview instead of the item form. The overview shows that day's classes, assignments, study blocks and personal events in time order. Select **Edit day** to reveal **Add**, **Edit** and **Remove** controls. A course card remains directly selectable, so tapping the course itself opens that recurring course for editing. Calendar dates use the device's local timezone so the selected day does not shift on phones in Singapore.
+The **Class schedule** opens on today and shows only classes that actually occur on the chosen date, so teaching-week rules and recess are respected. Use the day arrows or the seven-day strip, then choose **Open day in calendar** to jump straight to the agenda for that date. In the calendar agenda, the previous/next controls move one date at a time without closing the view. Tapping a calendar date remains read-only until **Edit day** is selected; tapping a course itself still opens that recurring course for editing. Dates use the device local timezone so the selected day does not shift on phones in Singapore.
 
 ## Campus locations
 
@@ -94,16 +98,19 @@ Then open `http://localhost:8080`.
 
 ## Cloud sync setup
 
-The planner keeps a local copy for fast loading and can securely sync the full planner between a laptop and phone with Supabase email/password sign-in. Timetable source photos and the private AI-reader access code are not synced.
+The planner keeps a local copy for fast loading and can securely sync the full planner between a laptop and phone with Supabase email/password authentication. Each new account also receives a unique username; the email remains the private sign-in and recovery address. Timetable source photos and the private AI-reader access code are not synced.
 
 1. Create a Supabase project and open its SQL editor.
-2. Run `supabase-schema.sql`. It creates the planner table, enables Row Level Security, restricts each account to its own private planner row, and restricts account-metadata administration to the `owner` role.
-3. In Supabase Authentication settings, open the Email provider and turn off **Confirm email**. This removes the verification-code step; users still sign in with their own email and password.
-4. In Vercel project settings, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the Supabase project API settings. An older `SUPABASE_ANON_KEY` also works.
-5. Redeploy the project. In the planner, open **Settings → Cloud sync** and create an account on the laptop first so its existing planner becomes the cloud copy. With Confirm email off, account creation signs in immediately.
-6. Sign in with the same email and password on the phone. When asked which planner to use, choose the cloud planner.
+2. Run `supabase-schema.sql`. It adds unique usernames, planner Row Level Security, private per-user storage, owner-only operational metadata and audit controls. Existing users and anonymous local planner data are preserved.
+3. In **Authentication → URL Configuration**, set the deployed Vercel URL as the Site URL and add the deployed URL as an allowed redirect URL for confirmation and password-recovery links.
+4. Keep **Confirm email** enabled for a public launch. The app uses a confirmation link, not a verification-code box.
+5. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) before inviting the public. The built-in Supabase sender is deliberately restricted and rate-limited. A provider such as [Resend](https://resend.com/docs/send-with-supabase-smtp) has a small free tier but requires a sender domain that you control.
+6. A custom app domain is optional: the free `vercel.app` URL can host the app. Buying a domain is normally needed for reliable branded account email, not for running the website itself.
+7. In Vercel project settings, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the Supabase project API settings. An older `SUPABASE_ANON_KEY` also works.
+8. Redeploy only after the schema, redirect URL and SMTP checks are complete. New users create a username, email and password; existing Supabase users can continue signing in with their email and password.
+9. On another device, sign in with the same email and password. When asked which planner to use, choose the cloud planner.
 
-The browser still stores a local copy and JSON export/import remains available as a separate backup. If a device and the cloud contain different planner data at sign-in, the app asks which copy to keep and saves an internal pre-merge backup before downloading the cloud copy.
+The browser still stores a local copy and JSON export/import remains available as a separate backup. If a device and the cloud contain different planner data at sign-in, the app asks which copy to keep and saves an internal pre-merge backup before downloading the cloud copy. Password-reset requests always return a generic success message so the screen does not reveal whether an email address has an account.
 
 ## Daily to-do checklist
 

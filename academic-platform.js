@@ -5,12 +5,14 @@
   const safe=value=>String(value??'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
   const dayOrder=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
   const facultyPrefixes={NBS:['AB','AC','BC','BU'],CCDS:['SC','CE','CZ','MH'],COE:['AE','BG','CB','CE','CH','CV','EE','EN','IE','MA','ME','MS','MT'],COS:['BS','CM','CY','MH','PH','SP'],CASS:['HA','HC','HE','HH','HL','HP','HS','HG'],NIE:['AA','AC','AD','AED','AG','AL','AM','AP','AS','AT'],LKC:['MED','LK']};
-  let catalogue={meta:{moduleCount:0,warnings:['Catalogue has not loaded']},modules:[]},moduleScope='relevant',lastPlans=[],planBuildMeta={},adminRole='',adminProfiles=[],adminAudit=[],checkedAdminUser='',onboardingStep=0;
+  let catalogue={meta:{moduleCount:0,warnings:['Catalogue has not loaded']},modules:[]},auCatalogue={meta:{},requirements:[]},moduleScope='relevant',lastPlans=[],planBuildMeta={},adminRole='',adminProfiles=[],adminAudit=[],checkedAdminUser='',onboardingStep=0;
 
   function academic(){
     const state=bridge.getState();
     state.academic??={};
     state.academic.profile??={preferredName:'',faculty:'NBS',programme:'Business and Computing',intakeYear:'2026',studyYear:'1',pathway:'double',additionalPathway:'',totalRequiredAu:132};
+    if(state.academic.profile.totalAuOverridden===undefined)state.academic.profile.totalAuOverridden=state.appMeta?.installation!=='new';
+    state.academic.profile.totalAuSource??=null;
     state.academic.completedTerms??=[];
     state.academic.shortlist??=[];
     state.academic.semesterSelection??=[...state.academic.shortlist];
@@ -35,10 +37,29 @@
     return module.code.startsWith('CC')||module.code.startsWith('ML');
   }
 
+  const normaliseProgramme=value=>String(value||'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,' ').trim();
+  function programmeMatchScore(profile,requirement){
+    if(!requirement.intakeYears?.includes(String(profile.intakeYear||''))||!requirement.pathways?.includes(String(profile.pathway||'')))return 0;
+    const inputs=[profile.programme,`${profile.programme||''} ${profile.additionalPathway||''}`].map(normaliseProgramme).filter(Boolean),names=[requirement.programme,...(requirement.aliases||[])].map(normaliseProgramme);
+    let score=0;for(const input of inputs)for(const name of names){if(input===name)score=Math.max(score,100);else if(input.length>=6&&name.length>=6&&(input.includes(name)||name.includes(input)))score=Math.max(score,70+Math.min(20,Math.min(input.length,name.length)/3))}return score
+  }
+  function findAuSuggestion(profile){return auCatalogue.requirements.map(requirement=>({requirement,score:programmeMatchScore(profile,requirement)})).filter(match=>match.score>=72).sort((a,b)=>b.score-a.score)[0]?.requirement||null}
+  function formAcademicProfile(form){return{programme:form.elements.programme?.value||'',additionalPathway:form.elements.additionalPathway?.value||'',intakeYear:form.elements.intakeYear?.value||'',pathway:form.elements.pathway?.value||''}}
+  function renderAuRecommendation(form,targetId){
+    const target=$('#'+targetId);if(!form||!target)return;const profile=formAcademicProfile(form),suggestion=findAuSuggestion(profile),total=form.elements.totalRequiredAu;if(!profile.programme){target.hidden=true;return}target.hidden=false;
+    if(!suggestion){target.innerHTML='<b>Enter your official total AU</b><span>No exact verified match is loaded for this intake and pathway yet. Your number stays fully editable.</span>';form.dataset.auSuggestion='';return}
+    const manual=form.dataset.auManual==='true';if(!manual&&total)total.value=suggestion.totalAu;const matches=Number(total?.value)===Number(suggestion.totalAu);form.dataset.auSuggestion=suggestion.id;
+    target.innerHTML=`<div><b>${matches?'Official suggestion applied':'Official suggestion available'} · ${suggestion.totalAu} AU</b><span>${safe(suggestion.programme)} · intake ${safe(profile.intakeYear)}${suggestion.note?` · ${safe(suggestion.note)}`:''}</span></div><div class="au-recommendation-actions">${matches?'':`<button class="secondary" type="button" data-apply-au="${safe(suggestion.id)}" data-au-form="${safe(form.id)}">Use ${suggestion.totalAu} AU</button>`}<a href="${safe(suggestion.sourceUrl)}" target="_blank" rel="noopener">Official source ↗</a></div>`
+  }
+  function wireAuForm(form,targetId){if(!form)return;['programme','additionalPathway','intakeYear','pathway'].forEach(name=>form.elements[name]?.addEventListener('input',()=>renderAuRecommendation(form,targetId)));form.elements.totalRequiredAu?.addEventListener('input',()=>{form.dataset.auManual='true';renderAuRecommendation(form,targetId)})}
+  function renderProgrammeOptions(){const list=$('#programmeOptions');if(list)list.innerHTML=[...new Set(auCatalogue.requirements.map(item=>item.programme))].sort().map(name=>`<option value="${safe(name)}"></option>`).join('')}
+  function auProfileMetadata(form){const suggestion=findAuSuggestion(formAcademicProfile(form)),total=Number(form.elements.totalRequiredAu.value);return{totalRequiredAu:total,totalAuOverridden:!suggestion||total!==Number(suggestion.totalAu),totalAuSource:suggestion&&total===Number(suggestion.totalAu)?{id:suggestion.id,url:suggestion.sourceUrl,checkedAt:new Date().toISOString()}:null}}
   function renderDegree(){
     const profile=academic().profile,total=Number(profile.totalRequiredAu)||0,completed=totalCompleted(),taking=currentAu(),remaining=Math.max(0,total-completed-taking),percent=total?Math.min(100,Math.round(completed/total*100)):0;
     $('#degreeSummary').innerHTML=`<article class="degree-stat hero"><small>DEGREE COMPLETION</small><strong>${percent}%</strong><div class="au-progress"><i style="width:${percent}%"></i></div><span>${safe(profile.programme||'Add your programme')}</span></article><article class="degree-stat"><small>COMPLETED</small><strong>${completed} AU</strong><span>Student-confirmed passes</span></article><article class="degree-stat"><small>IN PROGRESS</small><strong>${taking} AU</strong><span>Based on matched current classes</span></article><article class="degree-stat"><small>ESTIMATED LEFT</small><strong>${remaining} AU</strong><span>Verify by requirement category</span></article>`;
-    const form=$('#academicProfileForm');Object.entries(profile).forEach(([name,value])=>{if(form?.elements[name])form.elements[name].value=value??''});
+    const form=$('#academicProfileForm');
+    Object.entries(profile).forEach(([name,value])=>{if(form?.elements[name])form.elements[name].value=value??''});
+    if(form){form.dataset.auManual=profile.totalAuOverridden?'true':'false';renderAuRecommendation(form,'profileAuRecommendation')}
     $('#profileStatus').textContent=bridge.isCloudReady()?'Cloud synced':'Local only';
     $('#completedTerms').innerHTML=academic().completedTerms.map(term=>`<div class="term-row"><div><b>${safe(term.label)}</b><small>Student-entered record</small></div><strong>${Number(term.au)||0} AU</strong><button type="button" data-remove-term="${safe(term.id)}" aria-label="Remove ${safe(term.label)}">×</button></div>`).join('')||'<div class="empty">No previous semesters recorded yet.</div>';
   }
@@ -145,7 +166,7 @@
     const accounts=adminProfiles,consented=accounts.filter(account=>account.consent_version==='1.0').length;
     const badge=$('#adminView .source-badge');badge.textContent='Owner access';badge.classList.remove('warning');
     $('#adminMetrics').innerHTML=[[String(accounts.length),'Accounts visible'],[String(consented),'Consent records'],[String(catalogue.meta.moduleCount||0),'Public modules'],[String(catalogue.meta.warnings?.length||0),'Open data alerts']].map(([value,label])=>`<article class="admin-metric"><b>${value}</b><span>${label}</span></article>`).join('');
-    $('#adminAccounts').innerHTML=accounts.length?`<table class="admin-table"><thead><tr><th>Account label</th><th>Programme</th><th>Consent</th><th>Last activity</th></tr></thead><tbody>${accounts.map(account=>`<tr><td>${safe(account.preferred_name||'Unnamed account')}</td><td>${safe(account.programme||'Not provided')}</td><td>${safe(account.consent_version||'Not recorded')}</td><td>${new Date(account.last_seen_at).toLocaleString('en-SG')}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No account metadata is available yet.</div>';
+    $('#adminAccounts').innerHTML=accounts.length?`<table class="admin-table"><thead><tr><th>Account label</th><th>Programme</th><th>Consent</th><th>Last activity</th></tr></thead><tbody>${accounts.map(account=>`<tr><td>${safe(account.username?'@'+account.username:(account.preferred_name||'Unnamed account'))}</td><td>${safe(account.programme||'Not provided')}</td><td>${safe(account.consent_version||'Not recorded')}</td><td>${new Date(account.last_seen_at).toLocaleString('en-SG')}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No account metadata is available yet.</div>';
     $('#adminImportHealth').innerHTML=`<div class="health-row"><b>Source</b><span>${safe(catalogue.meta.source||'Unavailable')}</span></div><div class="health-row"><b>Retrieved</b><span>${catalogue.meta.retrievedAt?new Date(catalogue.meta.retrievedAt).toLocaleString('en-SG'):'Never'}</span></div><div class="health-row"><b>Validation</b><span>${catalogue.meta.warnings?.length?`${catalogue.meta.warnings.length} warning(s)`:'Passed'}</span></div><div class="health-row"><b>Scope</b><span>Public data only</span></div>`;
     $('#adminAuditLog').innerHTML=adminAudit.length?adminAudit.map(entry=>`<div class="audit-entry"><b>${new Date(entry.created_at).toLocaleString('en-SG')}</b> ${safe(entry.action)}${entry.reason?` · ${safe(entry.reason)}`:''}</div>`).join(''):'<div class="audit-entry"><b>No owner activity recorded yet</b></div>';
   }
@@ -157,7 +178,7 @@
     const {data:roleRow}=await client.from('app_admins').select('role').eq('user_id',user.id).maybeSingle();
     if(roleRow?.role!=='owner'){adminRole='';adminProfiles=[];adminAudit=[];renderAdmin();return}
     adminRole='owner';
-    const [{data:profiles},{data:audit}]=await Promise.all([client.from('user_profiles').select('preferred_name,faculty,programme,intake_year,pathway,consent_version,consented_at,optional_analytics,created_at,last_seen_at').order('last_seen_at',{ascending:false}).limit(250),client.from('admin_audit_log').select('action,reason,created_at').order('created_at',{ascending:false}).limit(20)]);
+    const [{data:profiles},{data:audit}]=await Promise.all([client.from('user_profiles').select('username,preferred_name,faculty,programme,intake_year,pathway,consent_version,consented_at,optional_analytics,created_at,last_seen_at').order('last_seen_at',{ascending:false}).limit(250),client.from('admin_audit_log').select('action,reason,created_at').order('created_at',{ascending:false}).limit(20)]);
     adminProfiles=profiles||[];adminAudit=audit||[];await client.rpc('record_admin_action',{action_name:'admin_overview_opened',action_reason:'Account metadata only',target_user:null});renderAdmin();
   }
   function mountPrivacyControls(){
@@ -205,6 +226,8 @@
   function fillOnboarding(){
     const form=$('#onboardingForm'),profile=academic().profile,preferences=academic().preferences;if(!form)return;
     ['preferredName','intakeYear','faculty','programme','studyYear','pathway','additionalPathway','totalRequiredAu'].forEach(name=>{if(form.elements[name])form.elements[name].value=profile[name]??''});
+    form.dataset.auManual=profile.totalAuOverridden?'true':'false';
+    renderAuRecommendation(form,'onboardingAuRecommendation');
     form.elements.completedAu.value=totalCompleted();form.elements.earliest.value=preferences.earliest||'09:30';form.elements.latest.value=preferences.latest||'18:30';form.elements.freeDay.value=preferences.freeDay||'';form.elements.compact.checked=preferences.compact!==false;
   }
   function setOnboardingStep(step){
@@ -224,7 +247,7 @@
   }
   function finishOnboarding(event){
     event.preventDefault();const form=event.currentTarget,data=new FormData(form),values=Object.fromEntries(data),area=academic(),completedTarget=Math.max(0,Number(values.completedAu)||0);
-    area.profile={...area.profile,preferredName:values.preferredName.trim(),intakeYear:values.intakeYear,faculty:values.faculty,programme:values.programme.trim(),studyYear:values.studyYear,pathway:values.pathway,additionalPathway:values.additionalPathway.trim(),totalRequiredAu:Number(values.totalRequiredAu)||132};
+    area.profile={...area.profile,preferredName:values.preferredName.trim(),intakeYear:values.intakeYear,faculty:values.faculty,programme:values.programme.trim(),studyYear:values.studyYear,pathway:values.pathway,additionalPathway:values.additionalPathway.trim(),...auProfileMetadata(form)};
     area.preferences={...area.preferences,earliest:values.earliest||'09:30',latest:values.latest||'18:30',freeDay:values.freeDay||'',compact:data.has('compact')};
     const retained=area.completedTerms.filter(term=>term.id!=='onboarding-history'),recorded=retained.reduce((sum,term)=>sum+(Number(term.au)||0),0),difference=Math.max(0,completedTarget-recorded);area.completedTerms=difference?[...retained,{id:'onboarding-history',label:'Completed before app setup',au:difference}]:retained;
     area.onboarding={status:'complete',completed:true,completedAt:new Date().toISOString()};applyPlannerPreferences();save();if($('#onboardingDialog').open)$('#onboardingDialog').close();notify('Welcome—your NTU planner is ready')
@@ -246,7 +269,7 @@
   window.ensureAccountConsent=()=>openConsentDialog(false);
   window.manageAccountConsent=()=>openConsentDialog(true);
 
-  $('#academicProfileForm').addEventListener('submit',event=>{event.preventDefault();academic().profile={...academic().profile,...Object.fromEntries(new FormData(event.currentTarget)),totalRequiredAu:Number(event.currentTarget.elements.totalRequiredAu.value)};academic().onboarding={status:'complete',completed:true,completedAt:new Date().toISOString()};save();notify('Academic profile saved')});
+  $('#academicProfileForm').addEventListener('submit',event=>{event.preventDefault();academic().profile={...academic().profile,...Object.fromEntries(new FormData(event.currentTarget)),...auProfileMetadata(event.currentTarget)};academic().onboarding={status:'complete',completed:true,completedAt:new Date().toISOString()};save();notify('Academic profile saved')});
   $('#completedTermForm').addEventListener('submit',event=>{event.preventDefault();const values=Object.fromEntries(new FormData(event.currentTarget));academic().completedTerms.push({id:crypto.randomUUID(),label:values.label.trim(),au:Number(values.au)});event.currentTarget.reset();save();notify('Completed semester added')});
   $('#moduleSearch').addEventListener('input',renderModules);
   $('#generatePlans').addEventListener('click',()=>{const form=$('#plannerPreferences'),codes=[...academic().semesterSelection];if(!codes.length)return notify('Add at least one module to your semester');const preferences={earliest:form.elements.earliest.value||'00:00',latest:form.elements.latest.value||'23:59',freeDay:form.elements.freeDay.value,compact:form.elements.compact.checked,noExamClash:form.elements.noExamClash.checked},button=$('#generatePlans');academic().preferences=preferences;save();button.disabled=true;$('#planSummary').hidden=false;$('#planSummary').innerHTML=`<span class="planner-working">Checking published indexes for ${codes.length} module${codes.length===1?'':'s'}…</span>`;$('#planResults').innerHTML='';setTimeout(()=>{try{renderPlans(buildPlans(codes,preferences))}finally{button.disabled=false}},30)});
@@ -254,6 +277,7 @@
   $('#examForm').addEventListener('submit',event=>{event.preventDefault();const exam=Object.fromEntries(new FormData(event.currentTarget));academic().personalExams.push({id:crypto.randomUUID(),...exam});save();$('#examDialog').close();notify('Assessment added')});
 
   document.addEventListener('click',event=>{
+    const applyAu=event.target.closest('[data-apply-au]');if(applyAu){const form=$('#'+applyAu.dataset.auForm),suggestion=auCatalogue.requirements.find(item=>item.id===applyAu.dataset.applyAu);if(form&&suggestion){form.elements.totalRequiredAu.value=suggestion.totalAu;form.dataset.auManual='false';renderAuRecommendation(form,form.id==='onboardingForm'?'onboardingAuRecommendation':'profileAuRecommendation')}return}
     const scope=event.target.closest('[data-module-scope]');if(scope){moduleScope=scope.dataset.moduleScope;$$('[data-module-scope]').forEach(button=>button.classList.toggle('active',button===scope));renderModules();return}
     const semesterModule=event.target.closest('[data-semester-module]');if(semesterModule){const code=semesterModule.dataset.semesterModule;toggleSemesterModule(code);if($('#moduleDialog').open)openModule(code);return}
     const shortlist=event.target.closest('[data-shortlist]');if(shortlist){toggleSemesterModule(shortlist.dataset.shortlist);return}
@@ -270,9 +294,12 @@
 
   academic();
   mountOnboarding();
+  wireAuForm($('#academicProfileForm'),'profileAuRecommendation');
+  wireAuForm($('#onboardingForm'),'onboardingAuRecommendation');
   mountPrivacyControls();
   applyPlannerPreferences();
   window.addEventListener('planner-auth-changed',()=>{checkedAdminUser='';detectAdmin()});
+  fetch('data/programme-au-requirements.json',{cache:'no-store'}).then(response=>{if(!response.ok)throw Error(`AU source returned ${response.status}`);return response.json()}).then(data=>{if(!Array.isArray(data.requirements))throw Error('AU source validation failed');auCatalogue=data;renderProgrammeOptions();render()}).catch(()=>{auCatalogue={meta:{},requirements:[]};render()});
   fetch('data/modules-2026-s1.json',{cache:'no-store'}).then(response=>{if(!response.ok)throw Error(`Catalogue returned ${response.status}`);return response.json()}).then(data=>{if(!Array.isArray(data.modules)||data.modules.length<100)throw Error('Catalogue validation failed');catalogue=data;render()}).catch(error=>{catalogue.meta.warnings=[error.message];render();notify('Public module catalogue could not load')});
   setTimeout(detectAdmin,1200);
   render();
