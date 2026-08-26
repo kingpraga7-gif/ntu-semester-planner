@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="multi-photo-import.css?v=26" />
   <link rel="stylesheet" href="week-data.css?v=26" />
   <link rel="stylesheet" href="wish-only.css?v=26" />
-  <link rel="stylesheet" href="sync.css?v=30" />
+  <link rel="stylesheet" href="sync.css?v=31" />
   <link rel="stylesheet" href="venue-guide.css?v=26" />
   <link rel="stylesheet" href="day-overview.css?v=26" />
   <link rel="stylesheet" href="todo.css?v=26" />
@@ -158,8 +158,9 @@
               <button id="syncGoogleSignIn" class="google-auth-button" type="button"><span class="google-mark" aria-hidden="true">G</span><span>Continue with Google</span></button>
               <small>Google handles your identity and password recovery. The planner never receives your Google password.</small>
             </div>
+            <div class="account-migration-note"><b>Used the planner before without a password?</b><span>Continue with Google. Choose the same Google email if you previously signed in by an email link or code. If this planner only lived on this device, it will be uploaded after sign-in.</span></div>
             <details class="legacy-auth">
-              <summary>Sign in to an existing email account</summary>
+              <summary>Sign in to an older email-and-password account</summary>
               <form id="syncSignInForm" class="auth-form"><label>Email<input id="syncLoginEmail" type="email" autocomplete="email" required placeholder="you@example.com" /></label><label>Password<input id="syncLoginPassword" type="password" autocomplete="current-password" required minlength="8" placeholder="Your password" /></label><button id="syncSignIn" class="primary" type="submit">Sign in with email</button><button id="syncForgotPassword" class="text-button" type="button">Forgot email-account password?</button><p class="fine-print">New accounts should use Google. Email password recovery requires configured email delivery.</p></form>
             </details>
           </div>
@@ -218,7 +219,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="venue-data.js?v=26" defer></script>
   <script src="venue-guide.js?v=26" defer></script>
-  <script src="app.js?v=30" defer></script>
+  <script src="app.js?v=31" defer></script>
   <script src="academic-platform.js?v=29" defer></script>
 </body>
 </html>

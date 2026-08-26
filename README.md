@@ -1,6 +1,14 @@
 # NTU Semester Planner MVP
 
 A dependency-free, responsive Progressive Web App for classes, assignments, personal events, study blocks, reminders and campus navigation.
+## Release 31 local cloud and account migration fix
+
+The local preview now falls back to this project's browser-safe Supabase publishable configuration when the Vercel-only `/api/sync-config` route is unavailable. The deployed app continues to read its configuration from Vercel. Existing planner data remains in local storage and receives a new pre-update backup before migration.
+
+People who used the planner without creating an email password should choose **Continue with Google** rather than entering a guessed password. If they previously used a Supabase email link or one-time code, they should choose the Google account with that same email. Supabase can automatically link the verified identities. If the planner was used only on that browser, the current device copy is uploaded after Google sign-in; if both cloud and device copies exist, the app asks which one to keep.
+
+Local Google testing still requires `http://127.0.0.1:4173/**` in the Supabase redirect allow list. The Google provider, OAuth client and `supabase-google-auth-migration.sql` must be configured once as described below.
+
 ## Release 30 local Google-login pilot
 
 This release makes **Continue with Google** the primary cloud-login path. Google handles identity and forgotten-password recovery, so the planner does not need Resend or a purchased sender domain for Google users. Existing email/password accounts remain available and no local or synced planner data is removed. New Google accounts receive a unique internal username automatically.

@@ -37,6 +37,9 @@
 .google-auth-button:focus-visible { outline: 3px solid rgba(66,133,244,.24); outline-offset: 2px; }
 .google-auth-button:disabled { cursor: wait; opacity: .65; }
 .google-mark { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; color: #fff; background: conic-gradient(from -45deg,#4285f4 0 25%,#34a853 0 42%,#fbbc05 0 67%,#ea4335 0 83%,#4285f4 0); font-size: 13px; font-weight: 900; }
+.account-migration-note { display: grid; gap: 5px; margin: 0 0 16px; padding: 12px 13px; border: 1px solid #dbe8df; border-radius: 10px; background: #f4f8f5; color: #375d4c; }
+.account-migration-note b { font-size: 12px; }
+.account-migration-note span { color: #52675e; font-size: 11px; line-height: 1.5; }
 .auth-divider { display: flex; align-items: center; gap: 10px; margin: 8px 0; color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
 .auth-divider::before,.auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .auth-divider span { text-align: center; }
