@@ -1,7 +1,7 @@
-const CACHE = 'ntu-planner-v31-local-cloud-fallback';
+const CACHE = 'ntu-planner-v32-public-premium-reader';
 const ASSETS = [
-  './?release=31',
-  'index.html?v=31',
+  './?release=32',
+  'index.html?v=32',
   'styles.css?v=26',
   'calendar-fixes.css?v=26',
   'photo-import.css?v=26',
@@ -21,7 +21,7 @@ const ASSETS = [
   'data/programme-au-requirements.json',
   'venue-data.js?v=26',
   'venue-guide.js?v=26',
-  'app.js?v=31',
+  'app.js?v=32',
   'manifest.webmanifest?v=26',
   'icon.svg?v=26',
 ];
@@ -50,6 +50,6 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(cache => cache.put(request, copy));
         return response;
       })
-      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=31') || caches.match('index.html?v=31')))
+      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=32') || caches.match('index.html?v=32')))
   );
 });

@@ -1,6 +1,14 @@
 # NTU Semester Planner MVP
 
 A dependency-free, responsive Progressive Web App for classes, assignments, personal events, study blocks, reminders and campus navigation.
+## Release 32 public premium reader
+
+Every signed-in account can now use the premium registration-table reader without receiving a shared access code. The server validates the user's Supabase session, then enforces an atomic allowance of 5 scans per Singapore calendar day and 40 per calendar month. Anonymous users keep the free on-device reader.
+
+Run `supabase-public-ai-reader-migration.sql` once before deploying this release. The migration creates only private quota counters and a signed-in RPC; it does not alter planner entries. Keep the OpenAI API key only in Vercel and keep an OpenAI project budget or spend alert enabled.
+
+Timetable photos are sent to OpenAI only after the user selects them and presses **Read registration table**. The planner does not store the source photos in Supabase.
+
 ## Release 31 local cloud and account migration fix
 
 The local preview now falls back to this project's browser-safe Supabase publishable configuration when the Vercel-only `/api/sync-config` route is unavailable. The deployed app continues to read its configuration from Vercel. Existing planner data remains in local storage and receives a new pre-update backup before migration.
@@ -94,9 +102,8 @@ The AI endpoint is implemented in `api/read-timetable.js`. The OpenAI API key is
 
 1. Deploy this folder as a Vercel project.
 2. In the Vercel project settings, add `OPENAI_API_KEY` using the API key from the paid OpenAI Platform account.
-3. Add `PLANNER_ACCESS_CODE` using a long private code of your choice. This is not the OpenAI key.
-4. Optionally leave `OPENAI_TIMETABLE_MODEL` unset; it defaults to `gpt-5.6-luna`.
-5. Redeploy, open the deployed planner, and enter the same private planner access code under **Settings → AI timetable reader** on each device.
+3. Optionally leave `OPENAI_TIMETABLE_MODEL` unset; it defaults to `gpt-5.6-luna`.
+4. Run `supabase-public-ai-reader-migration.sql`, then deploy. Signed-in accounts receive premium access automatically.
 
 Do not commit a `.env` file, paste the OpenAI API key into `app.js`, or enter the OpenAI key in the planner UI. Set a low monthly project budget or spend alert in the OpenAI Platform as an additional safeguard.
 
@@ -112,7 +119,7 @@ Then open `http://localhost:8080`.
 
 ## Cloud sync setup
 
-The planner keeps a local copy for fast loading and securely syncs the full planner between a laptop and phone through Supabase. Google is the recommended login because Google handles password recovery without planner-sent email. Existing Supabase email/password accounts continue to work. Timetable source photos and the private AI-reader access code are not synced.
+The planner keeps a local copy for fast loading and securely syncs the full planner between a laptop and phone through Supabase. Google is the recommended login because Google handles password recovery without planner-sent email. Existing Supabase email/password accounts continue to work. Timetable source photos are not synced.
 
 1. Create a Supabase project and open its SQL editor.
 2. For a fresh project, run `supabase-schema.sql`. For a project that already has Release 29, run only `supabase-google-auth-migration.sql`. Both paths preserve existing users, anonymous browser data and synced planner rows.

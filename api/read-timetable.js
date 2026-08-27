@@ -1,5 +1,3 @@
-const crypto = require('crypto');
-
 const MODEL = process.env.OPENAI_TIMETABLE_MODEL || 'gpt-5.6-luna';
 const MAX_IMAGE_LENGTH = 2_000_000;
 const MAX_TOTAL_IMAGE_LENGTH = 4_200_000;
@@ -8,12 +6,6 @@ function send(response, status, body) {
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
   return response.status(status).json(body);
-}
-
-function safeEqual(left = '', right = '') {
-  const a = Buffer.from(String(left));
-  const b = Buffer.from(String(right));
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 function responseText(result) {
@@ -84,16 +76,13 @@ module.exports = async function readTimetable(request, response) {
   if (request.method !== 'POST') return send(response, 405, { code: 'METHOD_NOT_ALLOWED', error: 'Use POST' });
 
   const apiKey = process.env.OPENAI_API_KEY;
-  const expectedCode = process.env.PLANNER_ACCESS_CODE;
-  if (!apiKey || !expectedCode) {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
+  if (!apiKey || !supabaseUrl || !supabaseKey) {
     return send(response, 503, {
       code: 'NOT_CONFIGURED',
       error: 'The secure AI reader has not been configured on the server yet'
     });
-  }
-
-  if (!safeEqual(request.headers['x-planner-access-code'], expectedCode)) {
-    return send(response, 401, { code: 'ACCESS_DENIED', error: 'The private planner access code was not accepted' });
   }
 
   let body = request.body;
@@ -109,6 +98,44 @@ module.exports = async function readTimetable(request, response) {
   }
   if (images.reduce((total, image) => total + image.length, 0) > MAX_TOTAL_IMAGE_LENGTH) {
     return send(response, 413, { code: 'IMAGES_TOO_LARGE', error: 'The selected timetable photos are too large together' });
+  }
+
+  const authorization = String(request.headers.authorization || '');
+  if (!authorization.startsWith('Bearer ')) {
+    return send(response, 401, { code: 'SIGN_IN_REQUIRED', error: 'Sign in to use the premium timetable reader' });
+  }
+
+  let quota;
+  try {
+    const quotaResponse = await fetch(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/rpc/consume_ai_timetable_quota`, {
+      method: 'POST',
+      headers: {
+        apikey: supabaseKey,
+        Authorization: authorization,
+        'Content-Type': 'application/json'
+      },
+      body: '{}'
+    });
+    const quotaRows = await quotaResponse.json();
+    quota = Array.isArray(quotaRows) ? quotaRows[0] : quotaRows;
+    if (quotaResponse.status === 401 || quotaResponse.status === 403) {
+      return send(response, 401, { code: 'SESSION_EXPIRED', error: 'Your session expired. Sign in again to use the premium reader' });
+    }
+    if (!quotaResponse.ok || !quota || typeof quota.allowed !== 'boolean') {
+      console.error('Supabase AI quota check failed', quotaResponse.status, quotaRows?.code);
+      return send(response, 503, { code: 'QUOTA_UNAVAILABLE', error: 'The premium reader usage check is temporarily unavailable' });
+    }
+    if (!quota.allowed) {
+      return send(response, 429, {
+        code: 'QUOTA_REACHED',
+        error: 'Your premium timetable-reader limit has been reached. Try again after the daily or monthly reset',
+        remainingToday: quota.remaining_today,
+        remainingMonth: quota.remaining_month
+      });
+    }
+  } catch (error) {
+    console.error('Supabase AI quota network failure', error?.message);
+    return send(response, 503, { code: 'QUOTA_UNAVAILABLE', error: 'The premium reader usage check is temporarily unavailable' });
   }
 
   const content = [{ type: 'input_text', text: instructions }];
@@ -167,6 +194,8 @@ module.exports = async function readTimetable(request, response) {
     return send(response, 200, {
       ...parsed,
       reader: MODEL,
+      remainingToday: quota.remaining_today,
+      remainingMonth: quota.remaining_month,
       usage: result.usage ? {
         inputTokens: result.usage.input_tokens,
         outputTokens: result.usage.output_tokens

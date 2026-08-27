@@ -165,7 +165,7 @@
             </details>
           </div>
           <div id="syncSignedIn" hidden><div class="sync-account"><span>Signed in as</span><strong id="syncUsernameLabel"></strong><small id="syncUserEmail"></small></div><div class="button-row"><button id="syncNow" class="primary" type="button">Sync now</button><button id="syncSignOut" class="secondary" type="button">Sign out</button></div></div>
-          <hr/><h3>AI timetable reader</h3><p>The paid reader works after the app is securely deployed. Enter the private access code created for your planner—not your OpenAI API key.</p><label>Private planner access code<input id="aiAccessCode" type="password" autocomplete="off" placeholder="Enter access code" /></label><button id="saveAiAccess" class="secondary" type="button">Save access code on this device</button><p id="aiAccessStatus" class="fine-print">Your OpenAI API key must only be stored in the hosting service.</p>
+          <hr/><h3>Premium AI timetable reader</h3><p>Every signed-in account can use the premium reader without a shared access code. For budget protection, each account can run up to 5 scans per day and 40 per month.</p><p id="aiAccessStatus" class="fine-print">Sign in to use the premium reader. Timetable photos are sent securely to OpenAI only when you choose Read registration table.</p>
           <hr/><h3>Notifications</h3><p>Browser reminders work while this app is installed and permitted. Reliable background push can be added as the next upgrade.</p><button id="enableNotifications" class="secondary">Enable browser notifications</button>
           <hr/><h4>Data backup</h4><div class="button-row"><button id="exportData" class="secondary">Export data</button><label class="secondary file-label">Import data<input id="importData" type="file" accept="application/json" /></label></div><p class="fine-print">Cloud sync shares planner changes after sign-in. Export remains available as a separate backup.</p>
           <hr/><h4>Erase data</h4><p>Erase classes, personal plans, or assignments separately.</p><div class="erase-actions"><button id="eraseClasses" class="danger" type="button">Erase class timetable</button><button id="erasePersonal" class="danger" type="button">Erase personal events & study blocks</button><button id="eraseAssignments" class="danger" type="button">Erase all assignments</button></div>
@@ -219,7 +219,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="venue-data.js?v=26" defer></script>
   <script src="venue-guide.js?v=26" defer></script>
-  <script src="app.js?v=31" defer></script>
+  <script src="app.js?v=32" defer></script>
   <script src="academic-platform.js?v=29" defer></script>
 </body>
 </html>
