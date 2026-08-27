@@ -166,7 +166,8 @@
     const accounts=adminProfiles,consented=accounts.filter(account=>account.consent_version==='1.0').length;
     const badge=$('#adminView .source-badge');badge.textContent='Owner access';badge.classList.remove('warning');
     $('#adminMetrics').innerHTML=[[String(accounts.length),'Accounts visible'],[String(consented),'Consent records'],[String(catalogue.meta.moduleCount||0),'Public modules'],[String(catalogue.meta.warnings?.length||0),'Open data alerts']].map(([value,label])=>`<article class="admin-metric"><b>${value}</b><span>${label}</span></article>`).join('');
-    $('#adminAccounts').innerHTML=accounts.length?`<table class="admin-table"><thead><tr><th>Account label</th><th>Programme</th><th>Consent</th><th>Last activity</th></tr></thead><tbody>${accounts.map(account=>`<tr><td>${safe(account.username?'@'+account.username:(account.preferred_name||'Unnamed account'))}</td><td>${safe(account.programme||'Not provided')}</td><td>${safe(account.consent_version||'Not recorded')}</td><td>${new Date(account.last_seen_at).toLocaleString('en-SG')}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No account metadata is available yet.</div>';
+    $('#adminAccountLabels').innerHTML=accounts.filter(account=>account.username).map(account=>`<option value="@${safe(account.username)}"></option>`).join('');
+    $('#adminAccounts').innerHTML=accounts.length?`<table class="admin-table"><thead><tr><th>Account label</th><th>Programme</th><th>Consent</th><th>Last activity</th></tr></thead><tbody>${accounts.map(account=>{const label=account.username?'@'+account.username:(account.preferred_name||'Unnamed account');return`<tr><td>${account.username?`<button type="button" class="account-label-button" data-credit-account="${safe(label)}" title="Select ${safe(label)} for extra scans">${safe(label)}</button>`:safe(label)}</td><td>${safe(account.programme||'Not provided')}</td><td>${safe(account.consent_version||'Not recorded')}</td><td>${new Date(account.last_seen_at).toLocaleString('en-SG')}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">No account metadata is available yet.</div>';
     $('#adminImportHealth').innerHTML=`<div class="health-row"><b>Source</b><span>${safe(catalogue.meta.source||'Unavailable')}</span></div><div class="health-row"><b>Retrieved</b><span>${catalogue.meta.retrievedAt?new Date(catalogue.meta.retrievedAt).toLocaleString('en-SG'):'Never'}</span></div><div class="health-row"><b>Validation</b><span>${catalogue.meta.warnings?.length?`${catalogue.meta.warnings.length} warning(s)`:'Passed'}</span></div><div class="health-row"><b>Scope</b><span>Public data only</span></div>`;
     $('#adminAuditLog').innerHTML=adminAudit.length?adminAudit.map(entry=>`<div class="audit-entry"><b>${new Date(entry.created_at).toLocaleString('en-SG')}</b> ${safe(entry.action)}${entry.reason?` · ${safe(entry.reason)}`:''}</div>`).join(''):'<div class="audit-entry"><b>No owner activity recorded yet</b></div>';
   }
@@ -185,19 +186,19 @@
     event.preventDefault();
     const form=event.currentTarget,status=$('#aiCreditGrantStatus'),client=bridge.getClient();
     if(!adminPreviewEnabled()||!client){status.textContent='Owner access is required.';return}
-    const email=form.elements.email.value.trim().toLowerCase(),credits=Number(form.elements.credits.value);
-    if(!email||!Number.isInteger(credits)||credits<1||credits>100){status.textContent='Enter an account email and between 1 and 100 extra scans.';return}
-    const button=form.querySelector('button[type="submit"]');button.disabled=true;status.textContent='Granting credits…';
+    const enteredLabel=form.elements.accountLabel.value.trim(),normalizedLabel=enteredLabel.replace(/^@+/, '').toLowerCase(),credits=Number(form.elements.credits.value);
+    if(!/^[a-z0-9_]{3,24}$/.test(normalizedLabel)||!Number.isInteger(credits)||credits<1||credits>100){status.textContent='Enter a valid account label and between 1 and 100 extra scans.';return}
+    const accountLabel='@'+normalizedLabel,button=form.querySelector('button[type="submit"]');button.disabled=true;status.textContent='Granting credits…';
     try{
-      const {data,error}=await client.rpc('grant_ai_timetable_credits',{account_email:email,credits_to_add:credits});
+      const {data,error}=await client.rpc('grant_ai_timetable_credits',{account_label:accountLabel,credits_to_add:credits});
       if(error)throw error;
       const row=Array.isArray(data)?data[0]:data;
-      status.textContent=`Granted ${credits} extra scan${credits===1?'':'s'} to ${row?.recipient_email||email}. Their extra-credit balance is ${row?.bonus_balance??credits}.`;
-      form.elements.email.value='';
+      status.textContent=`Granted ${credits} extra scan${credits===1?'':'s'} to ${row?.recipient_label||accountLabel}. Their extra-credit balance is ${row?.bonus_balance??credits}.`;
+      form.elements.accountLabel.value='';
       const {data:audit}=await client.from('admin_audit_log').select('action,reason,created_at').order('created_at',{ascending:false}).limit(20);
       adminAudit=audit||adminAudit;
       renderAdmin();
-    }catch(error){status.textContent=error.message?.includes('not found')?'No planner account uses that email yet. Ask the user to sign in once first.':`Credits were not granted: ${error.message||'Please try again.'}`}
+    }catch(error){status.textContent=error.message?.toLowerCase().includes('not found')?'No planner account uses that label yet. Ask the user to sign in once first.':`Credits were not granted: ${error.message||'Please try again.'}`}
     finally{button.disabled=false}
   }
 
@@ -298,6 +299,7 @@
   $('#aiCreditGrantForm').addEventListener('submit',grantAiCredits);
 
   document.addEventListener('click',event=>{
+    const creditAccount=event.target.closest('[data-credit-account]');if(creditAccount){const form=$('#aiCreditGrantForm'),input=form?.elements.accountLabel;if(input){input.value=creditAccount.dataset.creditAccount;input.focus();form.scrollIntoView({behavior:'smooth',block:'center'});$('#aiCreditGrantStatus').textContent=creditAccount.dataset.creditAccount+' selected. Choose the number of extra scans.'}return}
     const applyAu=event.target.closest('[data-apply-au]');if(applyAu){const form=$('#'+applyAu.dataset.auForm),suggestion=auCatalogue.requirements.find(item=>item.id===applyAu.dataset.applyAu);if(form&&suggestion){form.elements.totalRequiredAu.value=suggestion.totalAu;form.dataset.auManual='false';renderAuRecommendation(form,form.id==='onboardingForm'?'onboardingAuRecommendation':'profileAuRecommendation')}return}
     const scope=event.target.closest('[data-module-scope]');if(scope){moduleScope=scope.dataset.moduleScope;$$('[data-module-scope]').forEach(button=>button.classList.toggle('active',button===scope));renderModules();return}
     const semesterModule=event.target.closest('[data-semester-module]');if(semesterModule){const code=semesterModule.dataset.semesterModule;toggleSemesterModule(code);if($('#moduleDialog').open)openModule(code);return}

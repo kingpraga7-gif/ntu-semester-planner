@@ -305,3 +305,5 @@
 }
 .credit-grant-panel{margin:16px 0}.credit-grant-form{display:grid;grid-template-columns:minmax(220px,2fr) minmax(130px,.7fr) auto;gap:12px;align-items:end}.credit-grant-form label{margin:0}.credit-grant-form button{min-height:43px}.credit-grant-panel #aiCreditGrantStatus{display:block;margin-top:10px}
 @media(max-width:700px){.credit-grant-form{grid-template-columns:1fr}.credit-grant-form button{width:100%}}
+
+.account-label-button{padding:4px 7px;border:1px solid #cfe0d7;border-radius:8px;background:#eef7f2;color:#15583f;font-family:inherit;font-size:12px;line-height:1.25;font-weight:800;cursor:pointer}.account-label-button:hover,.account-label-button:focus-visible{border-color:#207553;background:#dff1e8;outline:none;box-shadow:0 0 0 3px rgba(32,117,83,.13)}
