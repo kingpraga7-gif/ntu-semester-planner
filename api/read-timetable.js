@@ -128,9 +128,10 @@ module.exports = async function readTimetable(request, response) {
     if (!quota.allowed) {
       return send(response, 429, {
         code: 'QUOTA_REACHED',
-        error: 'Your premium timetable-reader limit has been reached. Try again after the daily or monthly reset',
+        error: 'Your included timetable-reader allowance and extra credits are used up. Contact the app owner if you need more',
         remainingToday: quota.remaining_today,
-        remainingMonth: quota.remaining_month
+        remainingMonth: quota.remaining_month,
+        bonusCredits: quota.bonus_credits
       });
     }
   } catch (error) {
@@ -196,6 +197,8 @@ module.exports = async function readTimetable(request, response) {
       reader: MODEL,
       remainingToday: quota.remaining_today,
       remainingMonth: quota.remaining_month,
+      bonusCredits: quota.bonus_credits,
+      usedBonus: Boolean(quota.used_bonus),
       usage: result.usage ? {
         inputTokens: result.usage.input_tokens,
         outputTokens: result.usage.output_tokens

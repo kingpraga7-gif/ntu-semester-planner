@@ -1,4 +1,4 @@
--- Release 32: make the premium timetable reader available to every
+-- Release 33: public premium reader with owner-granted extra credits.
 -- authenticated planner account without exposing a shared access code.
 -- Limits use Singapore calendar days and are enforced atomically per account.
 
@@ -11,6 +11,17 @@ create table if not exists public.ai_timetable_usage (
   updated_at timestamptz not null default now(),
   primary key (user_id, usage_day)
 );
+alter table public.ai_timetable_usage add column if not exists bonus_count integer not null default 0 check (bonus_count >= 0 and bonus_count <= request_count);
+
+create table if not exists public.ai_timetable_credits (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  balance integer not null default 0 check (balance >= 0),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.ai_timetable_credits enable row level security;
+revoke all on table public.ai_timetable_credits from anon, authenticated;
+
 
 create index if not exists ai_timetable_usage_monthly_lookup
 on public.ai_timetable_usage(user_id, usage_day);
@@ -18,11 +29,15 @@ on public.ai_timetable_usage(user_id, usage_day);
 alter table public.ai_timetable_usage enable row level security;
 revoke all on table public.ai_timetable_usage from anon, authenticated;
 
+drop function if exists public.consume_ai_timetable_quota();
+
 create or replace function public.consume_ai_timetable_quota()
 returns table (
   allowed boolean,
   remaining_today integer,
-  remaining_month integer
+  remaining_month integer,
+  bonus_credits integer,
+  used_bonus boolean
 )
 language plpgsql
 security definer
@@ -34,8 +49,9 @@ declare
   singapore_month date := date_trunc('month',timezone('Asia/Singapore',now()))::date;
   today_count integer := 0;
   month_count integer := 0;
-  daily_limit constant integer := 5;
-  monthly_limit constant integer := 40;
+  bonus_balance integer := 0;
+  daily_limit constant integer := 2;
+  monthly_limit constant integer := 10;
 begin
   if caller is null then
     raise exception 'Authentication required' using errcode='42501';
@@ -46,38 +62,71 @@ begin
   perform pg_advisory_xact_lock(hashtext(caller::text)::bigint);
 
   select coalesce((
-    select request_count
+    select request_count-bonus_count
     from public.ai_timetable_usage
     where user_id=caller and usage_day=singapore_day
   ),0) into today_count;
 
-  select coalesce(sum(request_count),0)::integer
+  select coalesce(sum(request_count-bonus_count),0)::integer
   into month_count
   from public.ai_timetable_usage
   where user_id=caller
     and usage_day>=singapore_month
     and usage_day<(singapore_month + interval '1 month')::date;
+  select coalesce((select balance from public.ai_timetable_credits where user_id=caller),0)
+  into bonus_balance;
 
-  if today_count>=daily_limit or month_count>=monthly_limit then
-    return query select false,
-      greatest(0,daily_limit-today_count),
-      greatest(0,monthly_limit-month_count);
+
+  if today_count<daily_limit and month_count<monthly_limit then
+    insert into public.ai_timetable_usage(user_id,usage_day,request_count,bonus_count,updated_at)
+    values(caller,singapore_day,1,0,now())
+    on conflict(user_id,usage_day) do update
+    set request_count=public.ai_timetable_usage.request_count+1,
+        updated_at=now();
+
+    return query select true,
+      daily_limit-today_count-1,
+      monthly_limit-month_count-1,
+      bonus_balance,
+      false;
     return;
   end if;
 
-  insert into public.ai_timetable_usage(user_id,usage_day,request_count,updated_at)
-  values(caller,singapore_day,1,now())
-  on conflict(user_id,usage_day) do update
-  set request_count=public.ai_timetable_usage.request_count+1,
-      updated_at=now();
+  if bonus_balance>0 then
+    update public.ai_timetable_credits
+    set balance=balance-1,updated_at=now()
+    where user_id=caller
+    returning balance into bonus_balance;
 
-  return query select true,
-    daily_limit-today_count-1,
-    monthly_limit-month_count-1;
+    insert into public.ai_timetable_usage(user_id,usage_day,request_count,bonus_count,updated_at)
+    values(caller,singapore_day,1,1,now())
+    on conflict(user_id,usage_day) do update
+    set request_count=public.ai_timetable_usage.request_count+1,
+        bonus_count=public.ai_timetable_usage.bonus_count+1,
+        updated_at=now();
+
+    return query select true,
+      greatest(0,daily_limit-today_count),
+      greatest(0,monthly_limit-month_count),
+      bonus_balance,
+      true;
+    return;
+  end if;
+
+  return query select false,
+    greatest(0,daily_limit-today_count),
+    greatest(0,monthly_limit-month_count),
+    0,
+    false;
 end;
 $$;
 
 revoke all on function public.consume_ai_timetable_quota() from public;
 grant execute on function public.consume_ai_timetable_quota() to authenticated;
+
+create or replace function public.grant_ai_timetable_credits(account_email text,credits_to_add integer)
+returns table(granted_to uuid,recipient_email text,bonus_balance integer) language plpgsql security definer set search_path=public as $$ declare target_id uuid; normalized_email text; balance_after integer; begin if not public.is_app_admin() then raise exception 'Owner access required'; end if; if credits_to_add is null or credits_to_add<1 or credits_to_add>100 then raise exception 'Credits must be between 1 and 100'; end if; select id,lower(email) into target_id,normalized_email from auth.users where lower(email)=lower(trim(account_email)) limit 1; if target_id is null then raise exception 'Planner account not found'; end if; perform pg_advisory_xact_lock(hashtext(target_id::text)::bigint); insert into public.ai_timetable_credits(user_id,balance,updated_at) values(target_id,credits_to_add,now()) on conflict(user_id) do update set balance=public.ai_timetable_credits.balance+excluded.balance,updated_at=now() returning balance into balance_after; insert into public.admin_audit_log(admin_user_id,action,target_user_id,reason) values(auth.uid(),'ai_credits_granted',target_id,credits_to_add::text||' extra timetable scans'); return query select target_id,normalized_email,balance_after; end; $$;
+revoke all on function public.grant_ai_timetable_credits(text,integer) from public;
+grant execute on function public.grant_ai_timetable_credits(text,integer) to authenticated;
 
 commit;

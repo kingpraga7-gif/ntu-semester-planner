@@ -1,9 +1,9 @@
 # NTU Semester Planner MVP
 
 A dependency-free, responsive Progressive Web App for classes, assignments, personal events, study blocks, reminders and campus navigation.
-## Release 32 public premium reader
+## Release 33 public premium reader and owner credits
 
-Every signed-in account can now use the premium registration-table reader without receiving a shared access code. The server validates the user's Supabase session, then enforces an atomic allowance of 5 scans per Singapore calendar day and 40 per calendar month. Anonymous users keep the free on-device reader.
+Every signed-in account can use the premium registration-table reader without a shared access code. The server validates the user's Supabase session and provides 2 scans per Singapore calendar day and 10 per calendar month. The verified owner can securely grant extra scan credits by account email from the owner-only Admin view. Anonymous users keep the free on-device reader.
 
 Run `supabase-public-ai-reader-migration.sql` once before deploying this release. The migration creates only private quota counters and a signed-in RPC; it does not alter planner entries. Keep the OpenAI API key only in Vercel and keep an OpenAI project budget or spend alert enabled.
 

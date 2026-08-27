@@ -181,6 +181,26 @@
     const [{data:profiles},{data:audit}]=await Promise.all([client.from('user_profiles').select('username,preferred_name,faculty,programme,intake_year,pathway,consent_version,consented_at,optional_analytics,created_at,last_seen_at').order('last_seen_at',{ascending:false}).limit(250),client.from('admin_audit_log').select('action,reason,created_at').order('created_at',{ascending:false}).limit(20)]);
     adminProfiles=profiles||[];adminAudit=audit||[];await client.rpc('record_admin_action',{action_name:'admin_overview_opened',action_reason:'Account metadata only',target_user:null});renderAdmin();
   }
+  async function grantAiCredits(event){
+    event.preventDefault();
+    const form=event.currentTarget,status=$('#aiCreditGrantStatus'),client=bridge.getClient();
+    if(!adminPreviewEnabled()||!client){status.textContent='Owner access is required.';return}
+    const email=form.elements.email.value.trim().toLowerCase(),credits=Number(form.elements.credits.value);
+    if(!email||!Number.isInteger(credits)||credits<1||credits>100){status.textContent='Enter an account email and between 1 and 100 extra scans.';return}
+    const button=form.querySelector('button[type="submit"]');button.disabled=true;status.textContent='Granting credits…';
+    try{
+      const {data,error}=await client.rpc('grant_ai_timetable_credits',{account_email:email,credits_to_add:credits});
+      if(error)throw error;
+      const row=Array.isArray(data)?data[0]:data;
+      status.textContent=`Granted ${credits} extra scan${credits===1?'':'s'} to ${row?.recipient_email||email}. Their extra-credit balance is ${row?.bonus_balance??credits}.`;
+      form.elements.email.value='';
+      const {data:audit}=await client.from('admin_audit_log').select('action,reason,created_at').order('created_at',{ascending:false}).limit(20);
+      adminAudit=audit||adminAudit;
+      renderAdmin();
+    }catch(error){status.textContent=error.message?.includes('not found')?'No planner account uses that email yet. Ask the user to sign in once first.':`Credits were not granted: ${error.message||'Please try again.'}`}
+    finally{button.disabled=false}
+  }
+
   function mountPrivacyControls(){
     const panel=$('#settingsView .settings-grid > .form-panel:last-child');
     if(!panel||$('#privacyControls'))return;
@@ -275,6 +295,7 @@
   $('#generatePlans').addEventListener('click',()=>{const form=$('#plannerPreferences'),codes=[...academic().semesterSelection];if(!codes.length)return notify('Add at least one module to your semester');const preferences={earliest:form.elements.earliest.value||'00:00',latest:form.elements.latest.value||'23:59',freeDay:form.elements.freeDay.value,compact:form.elements.compact.checked,noExamClash:form.elements.noExamClash.checked},button=$('#generatePlans');academic().preferences=preferences;save();button.disabled=true;$('#planSummary').hidden=false;$('#planSummary').innerHTML=`<span class="planner-working">Checking published indexes for ${codes.length} module${codes.length===1?'':'s'}…</span>`;$('#planResults').innerHTML='';setTimeout(()=>{try{renderPlans(buildPlans(codes,preferences))}finally{button.disabled=false}},30)});
   $('#addPersonalExam').addEventListener('click',()=>{$('#examForm').reset();$('#examForm').elements.date.value=new Date().toISOString().slice(0,10);$('#examDialog').showModal()});
   $('#examForm').addEventListener('submit',event=>{event.preventDefault();const exam=Object.fromEntries(new FormData(event.currentTarget));academic().personalExams.push({id:crypto.randomUUID(),...exam});save();$('#examDialog').close();notify('Assessment added')});
+  $('#aiCreditGrantForm').addEventListener('submit',grantAiCredits);
 
   document.addEventListener('click',event=>{
     const applyAu=event.target.closest('[data-apply-au]');if(applyAu){const form=$('#'+applyAu.dataset.auForm),suggestion=auCatalogue.requirements.find(item=>item.id===applyAu.dataset.applyAu);if(form&&suggestion){form.elements.totalRequiredAu.value=suggestion.totalAu;form.dataset.auManual='false';renderAuRecommendation(form,form.id==='onboardingForm'?'onboardingAuRecommendation':'profileAuRecommendation')}return}

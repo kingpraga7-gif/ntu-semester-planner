@@ -303,3 +303,5 @@
   .au-recommendation { align-items: stretch; flex-direction: column; }
   .au-recommendation-actions { justify-content: space-between; }
 }
+.credit-grant-panel{margin:16px 0}.credit-grant-form{display:grid;grid-template-columns:minmax(220px,2fr) minmax(130px,.7fr) auto;gap:12px;align-items:end}.credit-grant-form label{margin:0}.credit-grant-form button{min-height:43px}.credit-grant-panel #aiCreditGrantStatus{display:block;margin-top:10px}
+@media(max-width:700px){.credit-grant-form{grid-template-columns:1fr}.credit-grant-form button{width:100%}}
