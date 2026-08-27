@@ -10,7 +10,7 @@
   function academic(){
     const state=bridge.getState();
     state.academic??={};
-    state.academic.profile??={preferredName:'',faculty:'NBS',programme:'Business and Computing',intakeYear:'2026',studyYear:'1',pathway:'double',additionalPathway:'',totalRequiredAu:132};
+    state.academic.profile??={contactEmail:'',preferredName:'',faculty:'NBS',programme:'Business and Computing',intakeYear:'2026',studyYear:'1',pathway:'double',additionalPathway:'',totalRequiredAu:132};
     if(state.academic.profile.totalAuOverridden===undefined)state.academic.profile.totalAuOverridden=state.appMeta?.installation!=='new';
     state.academic.profile.totalAuSource??=null;
     state.academic.completedTerms??=[];
@@ -231,7 +231,7 @@
     notify(cloudWarning?'Consent cleared locally; cloud removal needs support review':'Cloud consent withdrawn; local planner kept');
   }
 
-  const onboardingCopy=[['WELCOME','Everything NTU, in one calm place.'],['YOUR DETAILS','Let’s make the app feel like yours.'],['YOUR DEGREE','Track the AUs that matter to you.'],['YOUR WEEK','Tell the planner what a good timetable means.'],['READY','Your existing planner is safe.']];
+  const onboardingCopy=[['PRIVACY FIRST','Welcome—let’s start safely.'],['YOUR DETAILS','Let’s make the app feel like yours.'],['YOUR DEGREE','Track the AUs that matter to you.'],['YOUR WEEK','Tell the planner what a good timetable means.'],['READY','Your existing planner is safe.']];
 
   function mountOnboarding(){
     const today=$('#todayView');
@@ -239,14 +239,19 @@
     $('#openProfileSetup')?.addEventListener('click',()=>openOnboarding(0));
     $('#onboardingNext')?.addEventListener('click',()=>{if(validateOnboardingStep())setOnboardingStep(onboardingStep+1)});
     $('#onboardingBack')?.addEventListener('click',()=>setOnboardingStep(onboardingStep-1));
+    const onboardingLater=$('#onboardingLater');if(onboardingLater)onboardingLater.hidden=bridge.getState().appMeta?.installation==='new'&&!academic().onboarding.completed;
     $('#onboardingLater')?.addEventListener('click',()=>{academic().onboarding={...academic().onboarding,status:'pending',completed:false,dismissedAt:new Date().toISOString()};save();if($('#onboardingDialog').open)$('#onboardingDialog').close();notify('No problem—finish setup whenever you are ready')});
     $('#onboardingForm')?.addEventListener('submit',finishOnboarding);
+    $('#onboardingDialog')?.addEventListener('cancel',event=>{if(bridge.getState().appMeta?.installation==='new'&&!academic().onboarding.completed)event.preventDefault()});
   }
 
   function renderOnboardingBanner(){const banner=$('#profileSetupBanner');if(banner)banner.hidden=!!academic().onboarding.completed}
   function fillOnboarding(){
-    const form=$('#onboardingForm'),profile=academic().profile,preferences=academic().preferences;if(!form)return;
+    const form=$('#onboardingForm'),profile=academic().profile,preferences=academic().preferences,state=bridge.getState(),existingConsent=state.consent||{};if(!form)return;
     ['preferredName','intakeYear','faculty','programme','studyYear','pathway','additionalPathway','totalRequiredAu'].forEach(name=>{if(form.elements[name])form.elements[name].value=profile[name]??''});
+    form.elements.contactEmail.value=profile.contactEmail||existingConsent.contactEmail||bridge.getUser()?.email||'';
+    form.elements.privacyAccepted.checked=!!existingConsent.acceptedAt;
+    form.elements.accuracyAccepted.checked=!!existingConsent.planningDisclaimer;
     form.dataset.auManual=profile.totalAuOverridden?'true':'false';
     renderAuRecommendation(form,'onboardingAuRecommendation');
     form.elements.completedAu.value=totalCompleted();form.elements.earliest.value=preferences.earliest||'09:30';form.elements.latest.value=preferences.latest||'18:30';form.elements.freeDay.value=preferences.freeDay||'';form.elements.compact.checked=preferences.compact!==false;
@@ -268,7 +273,9 @@
   }
   function finishOnboarding(event){
     event.preventDefault();const form=event.currentTarget,data=new FormData(form),values=Object.fromEntries(data),area=academic(),completedTarget=Math.max(0,Number(values.completedAu)||0);
-    area.profile={...area.profile,preferredName:values.preferredName.trim(),intakeYear:values.intakeYear,faculty:values.faculty,programme:values.programme.trim(),studyYear:values.studyYear,pathway:values.pathway,additionalPathway:values.additionalPathway.trim(),...auProfileMetadata(form)};
+    const contactEmail=String(values.contactEmail||area.profile.contactEmail||'').trim().toLowerCase(),now=new Date().toISOString();
+    area.profile={...area.profile,contactEmail,preferredName:values.preferredName.trim(),intakeYear:values.intakeYear,faculty:values.faculty,programme:values.programme.trim(),studyYear:values.studyYear,pathway:values.pathway,additionalPathway:values.additionalPathway.trim(),...auProfileMetadata(form)};
+    if(contactEmail&&data.has('privacyAccepted')&&data.has('accuracyAccepted')){const previous=bridge.getState().consent||{};bridge.getState().consent={...previous,version:'1.0',acceptedAt:previous.acceptedAt||now,updatedAt:now,contactEmail,cloudStorage:true,planningDisclaimer:true,privacyNotice:true,optionalAnalytics:!!previous.optionalAnalytics}}
     area.preferences={...area.preferences,earliest:values.earliest||'09:30',latest:values.latest||'18:30',freeDay:values.freeDay||'',compact:data.has('compact')};
     const retained=area.completedTerms.filter(term=>term.id!=='onboarding-history'),recorded=retained.reduce((sum,term)=>sum+(Number(term.au)||0),0),difference=Math.max(0,completedTarget-recorded);area.completedTerms=difference?[...retained,{id:'onboarding-history',label:'Completed before app setup',au:difference}]:retained;
     area.onboarding={status:'complete',completed:true,completedAt:new Date().toISOString()};applyPlannerPreferences();save();if($('#onboardingDialog').open)$('#onboardingDialog').close();notify('Welcome—your NTU planner is ready')

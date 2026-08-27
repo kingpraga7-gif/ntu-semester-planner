@@ -1,7 +1,7 @@
-const CACHE = 'ntu-planner-v35-account-label-credits';
+const CACHE = 'ntu-planner-v36-calendar-onboarding';
 const ASSETS = [
-  './?release=35',
-  'index.html?v=35',
+  './?release=36',
+  'index.html?v=36',
   'styles.css?v=26',
   'calendar-fixes.css?v=26',
   'photo-import.css?v=34',
@@ -15,15 +15,15 @@ const ASSETS = [
   'calendar-colors.css?v=26',
   'item-form.css?v=26',
   'academic-platform.css?v=29',
-  'academic-platform-overrides.css?v=35',
+  'academic-platform-overrides.css?v=36',
   'app-tour.css?v=34',
-  'academic-platform.js?v=35',
-  'app-tour.js?v=34',
+  'academic-platform.js?v=36',
+  'app-tour.js?v=36',
   'data/modules-2026-s1.json',
   'data/programme-au-requirements.json',
   'venue-data.js?v=26',
   'venue-guide.js?v=26',
-  'app.js?v=35',
+  'app.js?v=36',
   'manifest.webmanifest?v=26',
   'icon.svg?v=26',
   'assets/registration-upload-guide-v1.png',
@@ -53,6 +53,6 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(cache => cache.put(request, copy));
         return response;
       })
-      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=35') || caches.match('index.html?v=35')))
+      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=36') || caches.match('index.html?v=36')))
   );
 });

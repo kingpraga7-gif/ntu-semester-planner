@@ -393,7 +393,45 @@ $('#schedulePrevDay').onclick=()=>setScheduleFocus(datePlus(scheduleFocusDate,-1
 $('#prevMonth').onclick=()=>{calendarDate.setMonth(calendarDate.getMonth()-1);renderCalendar()};$('#nextMonth').onclick=()=>{calendarDate.setMonth(calendarDate.getMonth()+1);renderCalendar()};
 $('#todayMonth').onclick=()=>{calendarDate=new Date();renderCalendar();openDayOverview(todayISO())};
 $('#enableNotifications').onclick=async()=>{if(!('Notification'in window))return toast('Notifications are not supported in this browser');const p=await Notification.requestPermission();toast(p==='granted'?'Notifications enabled':'Notification permission was not granted');$('#notificationDot').style.display=p==='granted'?'block':'none'};
+function icsEscape(value){return String(value??'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;')}
+function icsDate(iso){return String(iso||'').replace(/-/g,'')}
+function icsLocalDateTime(iso,time){return `${icsDate(iso)}T${String(time||'09:00').replace(':','')}00`}
+function icsUtcStamp(date=new Date()){return date.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z')}
+function icsFold(line){const characters=[...String(line)],parts=[];while(characters.length)parts.push(characters.splice(0,72).join(''));return parts.join('\r\n ')}
+function addIcsMinutes(iso,time,minutes){const date=new Date(`${iso}T${time||'09:00'}:00`);date.setMinutes(date.getMinutes()+minutes);return{date:localISODate(date),time:`${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`}}
+function calendarExportEntries(){
+  const entries=[];
+  for(const item of state.items){
+    if(item.type==='todo'&&item.completed)continue;
+    if(item.type==='class'){
+      const end=localDate(state.semester.end);
+      for(let date=localDate(state.semester.start);date<=end;date=datePlus(date,1))if(occursOn(item,date))entries.push({item,date:localISODate(date)});
+    }else if(item.date)entries.push({item,date:item.date});
+  }
+  for(const exam of state.academic?.personalExams||[])if(exam.date)entries.push({item:{...exam,type:'exam',location:exam.venue||exam.location||'',reminder:Number(exam.reminder??1440)},date:exam.date});
+  return entries.sort((a,b)=>a.date.localeCompare(b.date)||(a.item.startTime||a.item.endTime||'').localeCompare(b.item.startTime||b.item.endTime||''));
+}
+function buildIcsEvent(entry,stamp){
+  const item=entry.item,date=entry.date,typeName={class:'Class',assignment:'Assignment deadline',study:'Study block',event:'Personal event',todo:'To-do task',exam:'Exam or assessment'}[item.type]||'Planner item',startTime=item.startTime||item.endTime||'',summary=[item.module&&`[${item.module}]`,item.title].filter(Boolean).join(' '),description=[typeName,item.type==='class'&&`Teaching week ${teachingWeek(localDate(date))}`,item.type==='todo'&&'Open checklist item','Exported from NTU Planner. This is a one-time calendar copy.'].filter(Boolean).join(' · '),lines=['BEGIN:VEVENT',`UID:${icsEscape(item.id||uid())}-${icsDate(date)}@ntu-planner`,`DTSTAMP:${stamp}`];
+  if(startTime){
+    const calculatedEnd=item.startTime&&item.endTime&&item.endTime>item.startTime?{date,time:item.endTime}:addIcsMinutes(date,startTime,item.type==='class'?60:30);
+    lines.push(`DTSTART;TZID=Asia/Singapore:${icsLocalDateTime(date,startTime)}`,`DTEND;TZID=Asia/Singapore:${icsLocalDateTime(calculatedEnd.date,calculatedEnd.time)}`);
+  }else{
+    lines.push(`DTSTART;VALUE=DATE:${icsDate(date)}`,`DTEND;VALUE=DATE:${icsDate(localISODate(datePlus(localDate(date),1)))}`);
+  }
+  lines.push(`SUMMARY:${icsEscape(summary||typeName)}`,`DESCRIPTION:${icsEscape(description)}`);
+  if(item.location)lines.push(`LOCATION:${icsEscape(item.location)}`);
+  lines.push(`CATEGORIES:${icsEscape(typeName)}`,'STATUS:CONFIRMED','TRANSP:OPAQUE');
+  const reminder=Number(item.reminder);if(Number.isFinite(reminder)&&reminder>=0)lines.push('BEGIN:VALARM',`TRIGGER:${reminder===0?'PT0M':`-PT${reminder}M`}`,'ACTION:DISPLAY',`DESCRIPTION:${icsEscape(summary||typeName)}`,'END:VALARM');
+  lines.push('END:VEVENT');return lines;
+}
+function exportGoogleCalendar(){
+  const entries=calendarExportEntries();if(!entries.length)return toast('Add something to your planner before exporting a calendar');
+  const stamp=icsUtcStamp(),calendarName=`NTU Planner · ${state.semester.name||'Semester'}`,lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//NTU Planner//Semester Calendar//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH',`X-WR-CALNAME:${icsEscape(calendarName)}`,'X-WR-TIMEZONE:Asia/Singapore',...entries.flatMap(entry=>buildIcsEvent(entry,stamp)),'END:VCALENDAR'],content=lines.map(icsFold).join('\r\n')+'\r\n',link=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type:'text/calendar;charset=utf-8'}));
+  link.href=url;link.download=`ntu-planner-${String(state.semester.name||'semester').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}.ics`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast(`${entries.length} calendar item${entries.length===1?'':'s'} exported`)
+}
+$('#exportCalendar').onclick=exportGoogleCalendar;
 $('#exportData').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='ntu-planner-backup.json';a.click();URL.revokeObjectURL(a.href)};
 $('#importData').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!data.semester||!Array.isArray(data.items))throw Error();localStorage.setItem(`ntu-planner-before-import-${Date.now()}`,JSON.stringify(state));state=storage.migrate(data,{existing:true,backup:false});storage.save(state);render();toast('Planner data imported safely')}catch{toast('That backup file is not valid')}};
 $('#photoImportButton').onclick=openPhotoImport;$('#closePhotoImport').onclick=$('#cancelPhotoImport').onclick=closePhotoImport;$('#photoImportDialog').addEventListener('click',e=>{if(e.target===$('#photoImportDialog'))closePhotoImport()});$('#timetablePhoto').onchange=e=>chooseTimetablePhotos(e.target.files);$('#changePhoto').onclick=()=>$('#timetablePhoto').click();$('#photoPreviews').onclick=e=>{const remove=e.target.closest('.remove-photo');if(!remove)return;selectedTimetablePhotos.splice(+remove.dataset.photoIndex,1);renderPhotoSelection()};$('#analysePhoto').onclick=analyseTimetablePhoto;$('#addExtractedClass').onclick=()=>{extractedTimetableClasses.push({id:uid(),module:'',title:'',day:'Monday',startTime:'',endTime:'',location:'',reminder:30});renderExtracted()};$('#extractedClasses').onclick=e=>{const button=e.target.closest('.remove-extracted');if(!button)return;const row=button.closest('.ocr-class-row');extractedTimetableClasses=extractedTimetableClasses.filter(i=>i.id!==row.dataset.importId);row.remove();if(!$('#extractedClasses').children.length)renderExtracted()};$('#replaceClasses').onclick=replaceClassesFromPhoto;
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=35').catch(()=>{});render();syncEngine.init();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=36').catch(()=>{});render();syncEngine.init();
