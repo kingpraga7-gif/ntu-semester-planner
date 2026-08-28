@@ -47,7 +47,7 @@ const validPlanner=data=>!!(data&&data.semester&&typeof data.semester==='object'
 const plannerContents=data=>JSON.stringify({semester:data?.semester||{},items:data?.items||[],academic:data?.academic||{},consent:data?.consent||{}});
 
 const syncEngine={
-  client:null,user:null,profileUsername:'',channel:null,ready:false,timer:null,busy:false,lastCloudUpdate:'',
+  client:null,user:null,profileUsername:'',channel:null,ready:false,timer:null,busy:false,lastCloudUpdate:'',initPromise:null,oauthReturnIssue:'',
   async init(){
     try{
       let config=null;
@@ -61,12 +61,28 @@ const syncEngine={
       const {data}=await this.client.auth.getSession();
       this.user=data.session?.user||null;
       this.client.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{if(event==='PASSWORD_RECOVERY')showPasswordUpdate();this.handleSession(session)},0)});
-      if(this.user)await this.connect();else{this.ready=true;renderSyncUI()}
+      const searchParams=new URLSearchParams(location.search),hashParams=new URLSearchParams(location.hash.replace(/^#/,'')),returnedFromGoogle=searchParams.get('auth-return')==='google',oauthError=hashParams.get('error_description')||searchParams.get('error_description');
+      if(this.user){
+        if(returnedFromGoogle)this.finishGoogleReturn(true);
+        await this.connect();
+      }else{
+        this.ready=true;
+        if(returnedFromGoogle){
+          this.oauthReturnIssue=oauthError?`Google sign-in did not finish: ${String(oauthError).slice(0,180)}`:'Google returned without completing the login on this phone. Open NTU Planner in Chrome or Samsung Internet (not a private tab), then try again.';
+          this.finishGoogleReturn(false);
+        }
+        renderSyncUI()
+      }
     }catch(error){this.ready=true;this.error=error.message;renderSyncUI()}
+  },
+  finishGoogleReturn(success){
+    const url=new URL(location.href);['auth-return','error','error_code','error_description'].forEach(key=>url.searchParams.delete(key));url.hash='';history.replaceState({},'',`${url.pathname}${url.search}`);
+    if(success){this.oauthReturnIssue='';toast('Google sign-in complete')}
+    window.dispatchEvent(new CustomEvent('planner-auth-changed',{detail:{user:this.user,issue:this.oauthReturnIssue}}));
   },
   async handleSession(session){
     const next=session?.user||null;if(next?.id===this.user?.id){this.user=next;window.dispatchEvent(new CustomEvent('planner-auth-changed',{detail:{user:next}}));return}
-    this.user=next;if(this.user)await this.connect();else{this.profileUsername='';this.unsubscribe();this.ready=true;renderSyncUI()}
+    this.user=next;if(this.user){this.oauthReturnIssue='';await this.connect()}else{this.profileUsername='';this.unsubscribe();this.ready=true;renderSyncUI()}
     window.dispatchEvent(new CustomEvent('planner-auth-changed',{detail:{user:next}}));
   },
   async usernameAvailable(username){
@@ -109,11 +125,18 @@ const syncEngine={
     if(error){setSyncBusy(false);return toast(error.message)}
   },
   async signInWithGoogle(){
-    if(!this.client)return toast('Cloud sync is still being configured');
+    if(!this.client){
+      setSyncBusy(true,'Preparing secure Google sign-in…');
+      if(this.initPromise)await this.initPromise;
+    }
+    if(!this.client){setSyncBusy(false);renderSyncUI();toast(this.error?'Google sign-in is temporarily unavailable. Please refresh and try again.':'Preparing Google sign-in took too long. Please try again.');return false}
+    this.oauthReturnIssue='';
     setSyncBusy(true,'Opening Google securely…');
-    const redirectTo=`${location.origin}${location.pathname}`;
+    const redirectUrl=new URL(location.pathname,location.origin);redirectUrl.searchParams.set('auth-return','google');
+    const redirectTo=redirectUrl.toString();
     const {error}=await this.client.auth.signInWithOAuth({provider:'google',options:{redirectTo,queryParams:{prompt:'select_account'}}});
-    if(error){setSyncBusy(false);return toast(/provider.+not enabled/i.test(error.message)?'Google login must be enabled in Supabase first':error.message)}
+    if(error){setSyncBusy(false);renderSyncUI();toast(/provider.+not enabled/i.test(error.message)?'Google login must be enabled in Supabase first':error.message);return false}
+    return true
   },
   async signOut(){if(this.client)await this.client.auth.signOut();this.user=null;this.profileUsername='';this.unsubscribe();renderSyncUI();window.dispatchEvent(new CustomEvent('planner-auth-changed',{detail:{user:null}}));toast('Signed out. Local data stays on this device')},
   async connect(){
@@ -174,6 +197,7 @@ window.plannerBridge={
   getClient:()=>syncEngine.client,
   isCloudReady:()=>!!(syncEngine.user&&syncEngine.ready&&!syncEngine.error),
   hasGoogleIdentity:()=>hasGoogleIdentity(syncEngine.user),
+  getGoogleAuthIssue:()=>syncEngine.oauthReturnIssue,
   signInWithGoogle:()=>syncEngine.signInWithGoogle()
 };
 
@@ -182,7 +206,7 @@ function renderSyncUI(){
   const status=$('#syncStatus'),signedOut=$('#syncSignedOut'),signedIn=$('#syncSignedIn');if(!status)return;
   signedOut.hidden=!!syncEngine.user;signedIn.hidden=!syncEngine.user;
   if(syncEngine.user){const username=syncEngine.profileUsername||syncEngine.user.user_metadata?.username||'',displayName=username||syncEngine.user.user_metadata?.full_name||syncEngine.user.user_metadata?.name||'Your account',provider=syncEngine.user.app_metadata?.provider;if($('#syncUsernameLabel'))$('#syncUsernameLabel').textContent=username?'@'+displayName:displayName;if($('#syncUserEmail'))$('#syncUserEmail').textContent=[syncEngine.user.email,hasGoogleIdentity(syncEngine.user)?'Google login':'Email login'].filter(Boolean).join(' · ');status.textContent=syncEngine.error?'Saved locally. Cloud connection needs attention.':syncEngine.busy||!syncEngine.ready?'Syncing your planner…':'Cloud sync is on. Changes are shared across your devices.'}
-  else status.textContent=syncEngine.error?'Cloud sync setup is not finished yet.':'Continue with Google to create your planner account and sync every device.'
+  else status.textContent=syncEngine.oauthReturnIssue||(syncEngine.error?'Cloud sync setup is not finished yet.':'Continue with Google to create your planner account and sync every device.')
 }
 function localDate(iso){return new Date(iso+'T12:00:00')}
 function sameDate(a,b){return a.toDateString()===b.toDateString()}
@@ -439,4 +463,4 @@ $('#exportCalendar').onclick=exportGoogleCalendar;
 $('#exportData').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='ntu-planner-backup.json';a.click();URL.revokeObjectURL(a.href)};
 $('#importData').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!data.semester||!Array.isArray(data.items))throw Error();localStorage.setItem(`ntu-planner-before-import-${Date.now()}`,JSON.stringify(state));state=storage.migrate(data,{existing:true,backup:false});storage.save(state);render();toast('Planner data imported safely')}catch{toast('That backup file is not valid')}};
 $('#photoImportButton').onclick=openPhotoImport;$('#closePhotoImport').onclick=$('#cancelPhotoImport').onclick=closePhotoImport;$('#photoImportDialog').addEventListener('click',e=>{if(e.target===$('#photoImportDialog'))closePhotoImport()});$('#timetablePhoto').onchange=e=>chooseTimetablePhotos(e.target.files);$('#changePhoto').onclick=()=>$('#timetablePhoto').click();$('#photoPreviews').onclick=e=>{const remove=e.target.closest('.remove-photo');if(!remove)return;selectedTimetablePhotos.splice(+remove.dataset.photoIndex,1);renderPhotoSelection()};$('#analysePhoto').onclick=analyseTimetablePhoto;$('#addExtractedClass').onclick=()=>{extractedTimetableClasses.push({id:uid(),module:'',title:'',day:'Monday',startTime:'',endTime:'',location:'',reminder:30});renderExtracted()};$('#extractedClasses').onclick=e=>{const button=e.target.closest('.remove-extracted');if(!button)return;const row=button.closest('.ocr-class-row');extractedTimetableClasses=extractedTimetableClasses.filter(i=>i.id!==row.dataset.importId);row.remove();if(!$('#extractedClasses').children.length)renderExtracted()};$('#replaceClasses').onclick=replaceClassesFromPhoto;
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=40').catch(()=>{});render();syncEngine.init();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=41').catch(()=>{});render();syncEngine.initPromise=syncEngine.init();

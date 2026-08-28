@@ -1,7 +1,7 @@
-const CACHE = 'ntu-planner-v40-google-onboarding';
+const CACHE = 'ntu-planner-v41-mobile-google-auth';
 const ASSETS = [
-  './?release=40',
-  'index.html?v=40',
+  './?release=41',
+  'index.html?v=41',
   'styles.css?v=26',
   'calendar-fixes.css?v=26',
   'photo-import.css?v=34',
@@ -14,16 +14,16 @@ const ASSETS = [
   'todo.css?v=26',
   'calendar-colors.css?v=26',
   'item-form.css?v=26',
-  'academic-platform.css?v=40',
-  'academic-platform-overrides.css?v=40',
+  'academic-platform.css?v=41',
+  'academic-platform-overrides.css?v=41',
   'app-tour.css?v=34',
-  'academic-platform.js?v=40',
-  'app-tour.js?v=40',
+  'academic-platform.js?v=41',
+  'app-tour.js?v=41',
   'data/modules-2026-s1.json',
   'data/programme-au-requirements.json',
-  'venue-data.js?v=40',
-  'venue-guide.js?v=40',
-  'app.js?v=40',
+  'venue-data.js?v=41',
+  'venue-guide.js?v=41',
+  'app.js?v=41',
   'manifest.webmanifest?v=26',
   'icon.svg?v=26',
   'assets/registration-upload-guide-v1.png',
@@ -53,6 +53,6 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(cache => cache.put(request, copy));
         return response;
       })
-      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=40') || caches.match('index.html?v=40')))
+      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=41') || caches.match('index.html?v=41')))
   );
 });
