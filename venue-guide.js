@@ -1,7 +1,7 @@
 (function(){
   let activeFilter='all';
   const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const norm=value=>String(value||'').toUpperCase().replace(/LECTURE|THEATRE|TUTORIAL|ROOM|STUDIO|LABORATORY/g,'').replace(/[^A-Z0-9+]/g,'');
+  const norm=value=>String(value||'').toUpperCase().replace(/LECTURE|THEATRE|TUTORIAL|ROOM|STUDIO|LABORATORY/g,'').replace(/[^A-Z0-9]/g,'');
   const terms=venue=>[venue.facility,...venue.aliases].map(norm).filter(Boolean).sort((a,b)=>b.length-a.length);
   function findVenue(input){
     const query=norm(input);if(!query)return null;
