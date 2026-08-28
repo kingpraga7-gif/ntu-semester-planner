@@ -105,6 +105,26 @@ module.exports = async function readTimetable(request, response) {
     return send(response, 401, { code: 'SIGN_IN_REQUIRED', error: 'Sign in to use the premium timetable reader' });
   }
 
+  let authUser;
+  try {
+    const authUrl = supabaseUrl.replace(/\/$/, '') + '/auth/v1/user';
+    const authResponse = await fetch(authUrl, {
+      headers: { apikey: supabaseKey, Authorization: authorization }
+    });
+    authUser = await authResponse.json();
+    if (!authResponse.ok) {
+      return send(response, 401, { code: 'SESSION_EXPIRED', error: 'Your session expired. Sign in again to use the premium reader' });
+    }
+  } catch {
+    return send(response, 503, { code: 'AUTH_UNAVAILABLE', error: 'Google account verification is temporarily unavailable' });
+  }
+  const providers = Array.isArray(authUser?.app_metadata?.providers)
+    ? authUser.app_metadata.providers
+    : [authUser?.app_metadata?.provider].filter(Boolean);
+  if (!providers.includes('google')) {
+    return send(response, 403, { code: 'GOOGLE_SIGN_IN_REQUIRED', error: 'Continue with Google to unlock the premium timetable reader' });
+  }
+
   let quota;
   try {
     const quotaResponse = await fetch(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/rpc/consume_ai_timetable_quota`, {

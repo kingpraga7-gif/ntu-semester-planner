@@ -242,13 +242,19 @@
     notify(cloudWarning?'Consent cleared locally; cloud removal needs support review':'Cloud consent withdrawn; local planner kept');
   }
 
-  const onboardingCopy=[['PRIVACY FIRST','Welcome—let’s start safely.'],['YOUR DETAILS','Let’s make the app feel like yours.'],['YOUR DEGREE','Track the AUs that matter to you.'],['YOUR WEEK','Tell the planner what a good timetable means.'],['READY','Your existing planner is safe.']];
+  const onboardingCopy=[['GOOGLE ACCOUNT','Continue with Google to get started.'],['YOUR DETAILS','Let’s make the app feel like yours.'],['YOUR DEGREE','Track the AUs that matter to you.'],['YOUR WEEK','Tell the planner what a good timetable means.'],['READY','Your planner is ready.']];
 
+  function newAccountNeedsGoogle(){return bridge.getState().appMeta?.installation==='new'&&!bridge.hasGoogleIdentity?.()}
+  function saveOnboardingStartConsent(){
+    const form=$('#onboardingForm'),data=new FormData(form),now=new Date().toISOString(),previous=bridge.getState().consent||{},email=bridge.getUser()?.email||form.elements.contactEmail.value||'';
+    bridge.getState().consent={...previous,version:'1.0',acceptedAt:previous.acceptedAt||now,updatedAt:now,contactEmail:String(email).trim().toLowerCase(),cloudStorage:true,planningDisclaimer:true,privacyNotice:true,optionalAnalytics:!!previous.optionalAnalytics};
+    save();
+  }
   function mountOnboarding(){
     const today=$('#todayView');
     if(today&&!$('#profileSetupBanner'))today.insertAdjacentHTML('afterbegin','<div id="profileSetupBanner" class="profile-setup-banner" hidden><div><b>Finish your student setup</b><span>Add your course, total AUs and timetable preferences. Your existing classes and personal plans will stay exactly as they are.</span></div><button id="openProfileSetup" class="secondary" type="button">Finish setup</button></div>');
     $('#openProfileSetup')?.addEventListener('click',()=>openOnboarding(0));
-    $('#onboardingNext')?.addEventListener('click',()=>{if(validateOnboardingStep())setOnboardingStep(onboardingStep+1)});
+    $('#onboardingNext')?.addEventListener('click',async()=>{if(!validateOnboardingStep())return;if(onboardingStep===0&&newAccountNeedsGoogle()){saveOnboardingStartConsent();await bridge.signInWithGoogle?.();return}setOnboardingStep(onboardingStep+1)});
     $('#onboardingBack')?.addEventListener('click',()=>setOnboardingStep(onboardingStep-1));
     const onboardingLater=$('#onboardingLater');if(onboardingLater)onboardingLater.hidden=bridge.getState().appMeta?.installation==='new'&&!academic().onboarding.completed;
     $('#onboardingLater')?.addEventListener('click',()=>{academic().onboarding={...academic().onboarding,status:'pending',completed:false,dismissedAt:new Date().toISOString()};save();if($('#onboardingDialog').open)$('#onboardingDialog').close();notify('No problem—finish setup whenever you are ready')});
@@ -272,7 +278,9 @@
     $$('.onboarding-step').forEach(section=>section.hidden=Number(section.dataset.onboardingStep)!==onboardingStep);
     $$('.onboarding-progress i').forEach((bar,index)=>bar.classList.toggle('active',index<=onboardingStep));
     $('#onboardingStepLabel').textContent=`${label} · STEP ${onboardingStep+1} OF 5`;$('#onboardingTitle').textContent=title;
-    $('#onboardingBack').hidden=onboardingStep===0;$('#onboardingNext').hidden=onboardingStep===4;$('#onboardingFinish').hidden=onboardingStep!==4;$('#onboardingNext').textContent=onboardingStep===0?'Get started':'Continue';
+    const googleReady=!!bridge.hasGoogleIdentity?.(),googleGate=$('.onboarding-google-gate');if(googleGate){googleGate.classList.toggle('connected',googleReady);googleGate.querySelector('b').textContent=googleReady?'Google account connected':'Google sign-in unlocks your account';googleGate.querySelector('div span').textContent=googleReady?'Your account is ready for cloud sync and premium AI timetable scanning.':'New users continue with Google immediately. This enables secure cloud sync and the premium AI timetable reader; the planner never receives your Google password.'}
+    if(onboardingStep===4){$('#onboardingAccountReady').innerHTML=googleReady?'<b>Google account connected</b><span>Your planner can sync securely between your phone and laptop.</span>':'<b>Local setup ready</b><span>Your existing planner stays safely on this device.</span>';$('#onboardingPremiumReady').innerHTML=googleReady?'<b>Premium timetable reader unlocked</b><span>Your Google-linked account receives the included monthly timetable scans.</span>':'<b>Premium reader needs Google</b><span>Continue with Google in Settings whenever you want premium timetable scanning and cloud sync.</span>'}
+    $('#onboardingBack').hidden=onboardingStep===0;$('#onboardingNext').hidden=onboardingStep===4;$('#onboardingFinish').hidden=onboardingStep!==4;$('#onboardingNext').textContent=onboardingStep===0?(newAccountNeedsGoogle()?'Continue with Google':'Continue setup'):'Continue';
   }
   function openOnboarding(step=0){const dialog=$('#onboardingDialog');if(!dialog)return;fillOnboarding();setOnboardingStep(step);if(!dialog.open)dialog.showModal()}
   function validateOnboardingStep(){
@@ -283,7 +291,7 @@
     if(preferences.earliest)form.elements.earliest.value=preferences.earliest;if(preferences.latest)form.elements.latest.value=preferences.latest;if(preferences.freeDay!==undefined)form.elements.freeDay.value=preferences.freeDay||'';if(preferences.compact!==undefined)form.elements.compact.checked=!!preferences.compact;
   }
   function finishOnboarding(event){
-    event.preventDefault();const form=event.currentTarget,data=new FormData(form),values=Object.fromEntries(data),area=academic(),completedTarget=Math.max(0,Number(values.completedAu)||0);
+    event.preventDefault();if(newAccountNeedsGoogle()){setOnboardingStep(0);notify('Continue with Google before finishing your new account');return}const form=event.currentTarget,data=new FormData(form),values=Object.fromEntries(data),area=academic(),completedTarget=Math.max(0,Number(values.completedAu)||0);
     const contactEmail=String(values.contactEmail||area.profile.contactEmail||'').trim().toLowerCase(),now=new Date().toISOString();
     area.profile={...area.profile,contactEmail,preferredName:values.preferredName.trim(),intakeYear:values.intakeYear,faculty:values.faculty,programme:values.programme.trim(),studyYear:values.studyYear,pathway:values.pathway,additionalPathway:values.additionalPathway.trim(),...auProfileMetadata(form)};
     if(contactEmail&&data.has('privacyAccepted')&&data.has('accuracyAccepted')){const previous=bridge.getState().consent||{};bridge.getState().consent={...previous,version:'1.0',acceptedAt:previous.acceptedAt||now,updatedAt:now,contactEmail,cloudStorage:true,planningDisclaimer:true,privacyNotice:true,optionalAnalytics:!!previous.optionalAnalytics}}
@@ -339,7 +347,7 @@
   wireAuForm($('#onboardingForm'),'onboardingAuRecommendation');
   mountPrivacyControls();
   applyPlannerPreferences();
-  window.addEventListener('planner-auth-changed',()=>{checkedAdminUser='';detectAdmin()});
+  window.addEventListener('planner-auth-changed',()=>{checkedAdminUser='';detectAdmin();if($('#onboardingDialog')?.open){fillOnboarding();setOnboardingStep(onboardingStep)}});
   fetch('data/programme-au-requirements.json',{cache:'no-store'}).then(response=>{if(!response.ok)throw Error(`AU source returned ${response.status}`);return response.json()}).then(data=>{if(!Array.isArray(data.requirements))throw Error('AU source validation failed');auCatalogue=data;renderProgrammeOptions();render()}).catch(()=>{auCatalogue={meta:{},requirements:[]};render()});
   fetch('data/modules-2026-s1.json',{cache:'no-store'}).then(response=>{if(!response.ok)throw Error(`Catalogue returned ${response.status}`);return response.json()}).then(data=>{if(!Array.isArray(data.modules)||data.modules.length<100)throw Error('Catalogue validation failed');catalogue=data;render()}).catch(error=>{catalogue.meta.warnings=[error.message];render();notify('Public module catalogue could not load')});
   setTimeout(detectAdmin,1200);
