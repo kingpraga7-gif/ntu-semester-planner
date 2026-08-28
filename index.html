@@ -18,8 +18,8 @@
   <link rel="stylesheet" href="todo.css?v=26" />
   <link rel="stylesheet" href="calendar-colors.css?v=26" />
   <link rel="stylesheet" href="item-form.css?v=26" />
-  <link rel="stylesheet" href="academic-platform.css?v=29" />
-  <link rel="stylesheet" href="academic-platform-overrides.css?v=38" />
+  <link rel="stylesheet" href="academic-platform.css?v=39" />
+  <link rel="stylesheet" href="academic-platform-overrides.css?v=39" />
   <link rel="stylesheet" href="app-tour.css?v=34" />
   <title>NTU Semester Planner</title>
 </head>
@@ -143,6 +143,11 @@
         <div class="section-title"><div><p class="kicker">RESTRICTED OPERATIONS</p><h2>Admin overview</h2></div><span class="source-badge">Owner access</span></div>
         <div class="privacy-banner"><b>Privacy boundary</b><span>The owner sees account health, consent, last sync and aggregate usage. Personal planner contents are not exposed by default.</span></div>
         <div id="adminMetrics" class="admin-metrics"></div>
+        <section class="panel admin-venue-panel">
+          <div class="panel-head"><div><h3>Campus location directory</h3><p class="fine-print">A live overview of the room guides available to students. Locations without an exact official room record remain clearly marked for verification.</p></div><span id="adminVenueCoverage" class="source-badge">Loading</span></div>
+          <div id="adminVenueMetrics" class="admin-venue-metrics"></div>
+          <div class="admin-venue-areas"><h4>Guides by campus area</h4><div id="adminVenueAreas" class="admin-area-list"></div></div>
+        </section>
         <div class="panel admin-table-wrap"><div class="panel-head"><div><h3>Accounts</h3><p class="fine-print">Only the verified owner account can open this page. Private planner contents stay outside this overview.</p></div></div><div id="adminAccounts"></div></div>
         <section class="panel form-panel credit-grant-panel"><div class="panel-head"><div><h3>Grant timetable-reader credits</h3><p class="fine-print">Signed-in users receive 2 scans per day and 10 per month. Enter the visible account label from the Accounts table below—email addresses stay hidden.</p></div></div><form id="aiCreditGrantForm" class="credit-grant-form"><label>Account label<input name="accountLabel" type="text" list="adminAccountLabels" autocomplete="off" required maxlength="25" pattern="@?[A-Za-z0-9_]{3,24}" placeholder="@account_label" /><datalist id="adminAccountLabels"></datalist></label><label>Extra scans<input name="credits" type="number" min="1" max="100" value="5" required /></label><button class="primary" type="submit">Grant credits</button></form><p id="aiCreditGrantStatus" class="fine-print" aria-live="polite">Tip: click an account label in the table to select it.</p></section>
         <div class="academic-grid"><section class="panel form-panel"><h3>Public-data import health</h3><div id="adminImportHealth"></div></section><section class="panel form-panel"><h3>Admin access log</h3><div id="adminAuditLog" class="audit-log"></div></section></div>
@@ -225,10 +230,10 @@
   <dialog id="consentDialog" class="academic-dialog consent-dialog"><form id="consentForm"><div class="dialog-head"><div><p class="kicker">BEFORE CLOUD SIGN-UP</p><h2>Your data, your choice</h2></div></div><p>Cloud accounts store your planner and academic profile so they can sync across devices. You can use the planner locally without an account.</p><div class="consent-summary"><article><b>We store</b><span>Email account, planner entries, academic profile, consent record and sync activity.</span></article><article><b>We do not need</b><span>Your NTU password. Never enter it into this app.</span></article><article><b>The owner normally sees</b><span>Account health and aggregate activity—not private planner content.</span></article></div><label class="check-line"><input name="privacy" type="checkbox" required /> I have read the privacy summary and consent to cloud storage for the stated purposes.</label><label class="check-line"><input name="accuracy" type="checkbox" required /> I understand this is a planning aid and official NTU systems remain the source of truth.</label><label class="check-line optional"><input name="analytics" type="checkbox" /> I optionally allow de-identified product analytics to improve the app.</label><div class="dialog-actions"><button id="declineConsent" class="secondary" type="button">Continue locally</button><span></span><button class="primary" type="submit">Agree and continue</button></div><p class="fine-print">Consent version 1.0 · You can withdraw optional analytics or delete cloud data later.</p></form></dialog>
   <div id="toast" role="status"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="venue-data.js?v=38" defer></script>
-  <script src="venue-guide.js?v=38" defer></script>
-  <script src="app.js?v=38" defer></script>
-  <script src="app-tour.js?v=38" defer></script>
-  <script src="academic-platform.js?v=38" defer></script>
+  <script src="venue-data.js?v=39" defer></script>
+  <script src="venue-guide.js?v=39" defer></script>
+  <script src="app.js?v=39" defer></script>
+  <script src="app-tour.js?v=39" defer></script>
+  <script src="academic-platform.js?v=39" defer></script>
 </body>
 </html>

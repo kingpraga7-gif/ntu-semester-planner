@@ -161,11 +161,22 @@
   }
 
   function adminPreviewEnabled(){return adminRole==='owner'}
+  function renderAdminVenues(){
+    const venues=(window.NTU_VENUES||[]).filter(venue=>venue.area!=='Online'),verified=venues.filter(venue=>venue.verified).length,pending=venues.length-verified;
+    const classLocations=[...new Set((bridge.getState().items||[]).filter(item=>item.type==='class'&&item.location).map(item=>item.location))],matched=classLocations.filter(location=>window.findVenue?.(location)).length;
+    const coverage=$('#adminVenueCoverage');
+    coverage.textContent=classLocations.length?matched+' of '+classLocations.length+' current class locations matched':venues.length+' room guides available';
+    coverage.classList.toggle('warning',classLocations.length>0&&matched<classLocations.length);
+    $('#adminVenueMetrics').innerHTML=[[venues.length,'Room guides','Available in the student location search'],[verified,'NTU verified','Matched to an exact published room record'],[pending,'Needs verification','Building-level or supplied-guide matches'],[new Set(venues.map(venue=>venue.area)).size,'Campus areas','Schools and teaching zones covered']].map(([value,label,note])=>'<article class="admin-venue-stat"><b>'+Number(value).toLocaleString('en-SG')+'</b><strong>'+label+'</strong><span>'+note+'</span></article>').join('');
+    const areaCounts=[...venues.reduce((counts,venue)=>counts.set(venue.area,(counts.get(venue.area)||0)+1),new Map())].sort((left,right)=>right[1]-left[1]||left[0].localeCompare(right[0]));
+    $('#adminVenueAreas').innerHTML=areaCounts.map(([area,count])=>'<span><b>'+safe(area)+'</b>'+count+' guide'+(count===1?'':'s')+'</span>').join('');
+  }
   function renderAdmin(){
     const enabled=adminPreviewEnabled();$('#adminNav').hidden=!enabled;if(!enabled){if($('#adminView').classList.contains('active'))document.querySelector('[data-view="today"]')?.click();return}
     const accounts=adminProfiles,consented=accounts.filter(account=>account.consent_version==='1.0').length;
     const badge=$('#adminView .source-badge');badge.textContent='Owner access';badge.classList.remove('warning');
     $('#adminMetrics').innerHTML=[[String(accounts.length),'Accounts visible'],[String(consented),'Consent records'],[String(catalogue.meta.moduleCount||0),'Public modules'],[String(catalogue.meta.warnings?.length||0),'Open data alerts']].map(([value,label])=>`<article class="admin-metric"><b>${value}</b><span>${label}</span></article>`).join('');
+    renderAdminVenues();
     $('#adminAccountLabels').innerHTML=accounts.filter(account=>account.username).map(account=>`<option value="@${safe(account.username)}"></option>`).join('');
     $('#adminAccounts').innerHTML=accounts.length?`<table class="admin-table"><thead><tr><th>Account label</th><th>Programme</th><th>Consent</th><th>Last activity</th></tr></thead><tbody>${accounts.map(account=>{const label=account.username?'@'+account.username:(account.preferred_name||'Unnamed account');return`<tr><td>${account.username?`<button type="button" class="account-label-button" data-credit-account="${safe(label)}" title="Select ${safe(label)} for extra scans">${safe(label)}</button>`:safe(label)}</td><td>${safe(account.programme||'Not provided')}</td><td>${safe(account.consent_version||'Not recorded')}</td><td>${new Date(account.last_seen_at).toLocaleString('en-SG')}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">No account metadata is available yet.</div>';
     $('#adminImportHealth').innerHTML=`<div class="health-row"><b>Source</b><span>${safe(catalogue.meta.source||'Unavailable')}</span></div><div class="health-row"><b>Retrieved</b><span>${catalogue.meta.retrievedAt?new Date(catalogue.meta.retrievedAt).toLocaleString('en-SG'):'Never'}</span></div><div class="health-row"><b>Validation</b><span>${catalogue.meta.warnings?.length?`${catalogue.meta.warnings.length} warning(s)`:'Passed'}</span></div><div class="health-row"><b>Scope</b><span>Public data only</span></div>`;
