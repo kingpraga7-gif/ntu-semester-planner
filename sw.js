@@ -1,30 +1,30 @@
-const CACHE = 'ntu-planner-v41-mobile-google-auth';
+const CACHE = 'ntu-planner-v42-notification-readiness';
 const ASSETS = [
-  './?release=41',
-  'index.html?v=41',
+  './?release=42',
+  'index.html?v=42',
   'styles.css?v=26',
   'calendar-fixes.css?v=26',
   'photo-import.css?v=34',
   'multi-photo-import.css?v=26',
   'week-data.css?v=26',
   'wish-only.css?v=26',
-  'sync.css?v=31',
+  'sync.css?v=42',
   'venue-guide.css?v=26',
   'day-overview.css?v=26',
   'todo.css?v=26',
   'calendar-colors.css?v=26',
   'item-form.css?v=26',
-  'academic-platform.css?v=41',
-  'academic-platform-overrides.css?v=41',
+  'academic-platform.css?v=42',
+  'academic-platform-overrides.css?v=42',
   'app-tour.css?v=34',
-  'academic-platform.js?v=41',
-  'app-tour.js?v=41',
+  'academic-platform.js?v=42',
+  'app-tour.js?v=42',
   'data/modules-2026-s1.json',
   'data/programme-au-requirements.json',
-  'venue-data.js?v=41',
-  'venue-guide.js?v=41',
-  'app.js?v=41',
-  'manifest.webmanifest?v=26',
+  'venue-data.js?v=42',
+  'venue-guide.js?v=42',
+  'app.js?v=42',
+  'manifest.webmanifest?v=42',
   'icon.svg?v=26',
   'assets/registration-upload-guide-v1.png',
 ];
@@ -53,6 +53,27 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(cache => cache.put(request, copy));
         return response;
       })
-      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=41') || caches.match('index.html?v=41')))
+      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=42') || caches.match('index.html?v=42')))
   );
+});
+
+self.addEventListener('push', event => {
+  let payload = {};
+  try { payload = event.data?.json() || {}; } catch { payload = { body: event.data?.text() || 'You have an upcoming planner reminder.' }; }
+  const title = payload.title || 'NTU Planner reminder';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: payload.body || 'Open the planner to see what is coming up.',
+    tag: payload.tag || `ntu-push-${Date.now()}`,
+    data: { url: payload.url || './?from-notification=1' }
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const destination = new URL(event.notification.data?.url || './?from-notification=1', self.location.origin).href;
+  event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+    const existing = windows.find(client => new URL(client.url).origin === self.location.origin);
+    if (existing) return existing.navigate(destination).then(client => client.focus());
+    return clients.openWindow(destination);
+  }));
 });

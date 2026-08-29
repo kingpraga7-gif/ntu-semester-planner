@@ -5,21 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#12372a" />
   <meta name="description" content="A calm semester planner for NTU students." />
-  <link rel="manifest" href="manifest.webmanifest?v=26" />
+  <link rel="manifest" href="manifest.webmanifest?v=42" />
   <link rel="stylesheet" href="styles.css?v=26" />
   <link rel="stylesheet" href="calendar-fixes.css?v=26" />
   <link rel="stylesheet" href="photo-import.css?v=34" />
   <link rel="stylesheet" href="multi-photo-import.css?v=26" />
   <link rel="stylesheet" href="week-data.css?v=26" />
   <link rel="stylesheet" href="wish-only.css?v=26" />
-  <link rel="stylesheet" href="sync.css?v=31" />
+  <link rel="stylesheet" href="sync.css?v=42" />
   <link rel="stylesheet" href="venue-guide.css?v=26" />
   <link rel="stylesheet" href="day-overview.css?v=26" />
   <link rel="stylesheet" href="todo.css?v=26" />
   <link rel="stylesheet" href="calendar-colors.css?v=26" />
   <link rel="stylesheet" href="item-form.css?v=26" />
-  <link rel="stylesheet" href="academic-platform.css?v=41" />
-  <link rel="stylesheet" href="academic-platform-overrides.css?v=41" />
+  <link rel="stylesheet" href="academic-platform.css?v=42" />
+  <link rel="stylesheet" href="academic-platform-overrides.css?v=42" />
   <link rel="stylesheet" href="app-tour.css?v=34" />
   <title>NTU Semester Planner</title>
 </head>
@@ -175,8 +175,8 @@
           </div>
           <div id="syncSignedIn" hidden><div class="sync-account"><span>Signed in as</span><strong id="syncUsernameLabel"></strong><small id="syncUserEmail"></small></div><div class="button-row"><button id="syncNow" class="primary" type="button">Sync now</button><button id="syncSignOut" class="secondary" type="button">Sign out</button></div></div>
           <hr/><h3>Premium AI timetable reader</h3><p>Every Google-linked account receives 2 scans per day and 10 per calendar month. If you need more, contact the app owner and provide their visible account label.</p><p id="aiAccessStatus" class="fine-print">Sign in to use the premium reader. Timetable photos are sent securely to OpenAI only when you choose Read registration table.</p>
-          <hr/><h3>Notifications</h3><p>Browser reminders work while this app is installed and permitted. Reliable background push can be added as the next upgrade.</p><button id="enableNotifications" class="secondary">Enable browser notifications</button>
-          <hr/><h4>Calendar & data exports</h4><div class="button-row"><button id="exportCalendar" class="primary" type="button">Export to Google Calendar (.ics)</button><button id="exportData" class="secondary" type="button">Export planner backup</button><label class="secondary file-label">Import backup<input id="importData" type="file" accept="application/json" /></label></div><p class="fine-print">The .ics file is a one-time calendar copy. Import it through Google Calendar on the web. JSON export remains available for restoring this planner.</p>
+          <hr/><h3>Notifications</h3><div class="notification-readiness"><div class="notification-readiness-head"><i id="notificationStatusLight" aria-hidden="true"></i><div><b id="notificationStatusTitle">Checking this device…</b><span id="notificationStatusDetail">The planner is checking notification permission and your next reminder.</span></div></div><div class="button-row"><button id="enableNotifications" class="primary" type="button">Enable reminders</button><button id="testNotification" class="secondary" type="button">Send test</button></div><ol class="notification-checklist"><li>Install the planner on your phone’s Home Screen.</li><li>Tap Enable reminders and allow notifications.</li><li>Tap Send test and confirm it appears.</li></ol></div><p class="notification-safety"><b>For must-not-miss reminders:</b> phone operating systems can suspend a web app. Export the calendar below as a safety copy—the file includes alarms for classes, assignments, events, tasks and exams.</p>
+          <hr/><h4>Calendar & data exports</h4><div class="button-row"><button id="exportCalendar" class="primary" type="button">Export with phone-calendar alarms (.ics)</button><button id="exportData" class="secondary" type="button">Export planner backup</button><label class="secondary file-label">Import backup<input id="importData" type="file" accept="application/json" /></label></div><p class="fine-print">The .ics file works with Google, Apple, Samsung, Outlook and other phone calendars. It is a one-time copy, so export it again after important timetable changes. JSON export remains available for restoring this planner.</p>
           <hr/><h4>Erase data</h4><p>Erase classes, personal plans, or assignments separately.</p><div class="erase-actions"><button id="eraseClasses" class="danger" type="button">Erase class timetable</button><button id="erasePersonal" class="danger" type="button">Erase personal events & study blocks</button><button id="eraseAssignments" class="danger" type="button">Erase all assignments</button></div>
         </div>
       </div></section>
@@ -232,10 +232,10 @@
   <dialog id="consentDialog" class="academic-dialog consent-dialog"><form id="consentForm"><div class="dialog-head"><div><p class="kicker">BEFORE CLOUD SIGN-UP</p><h2>Your data, your choice</h2></div></div><p>Cloud accounts store your planner and academic profile so they can sync across devices. You can use the planner locally without an account.</p><div class="consent-summary"><article><b>We store</b><span>Email account, planner entries, academic profile, consent record and sync activity.</span></article><article><b>We do not need</b><span>Your NTU password. Never enter it into this app.</span></article><article><b>The owner normally sees</b><span>Account health and aggregate activity—not private planner content.</span></article></div><label class="check-line"><input name="privacy" type="checkbox" required /> I have read the privacy summary and consent to cloud storage for the stated purposes.</label><label class="check-line"><input name="accuracy" type="checkbox" required /> I understand this is a planning aid and official NTU systems remain the source of truth.</label><label class="check-line optional"><input name="analytics" type="checkbox" /> I optionally allow de-identified product analytics to improve the app.</label><div class="dialog-actions"><button id="declineConsent" class="secondary" type="button">Continue locally</button><span></span><button class="primary" type="submit">Agree and continue</button></div><p class="fine-print">Consent version 1.0 · You can withdraw optional analytics or delete cloud data later.</p></form></dialog>
   <div id="toast" role="status"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="venue-data.js?v=41" defer></script>
-  <script src="venue-guide.js?v=41" defer></script>
-  <script src="app.js?v=41" defer></script>
-  <script src="app-tour.js?v=41" defer></script>
-  <script src="academic-platform.js?v=41" defer></script>
+  <script src="venue-data.js?v=42" defer></script>
+  <script src="venue-guide.js?v=42" defer></script>
+  <script src="app.js?v=42" defer></script>
+  <script src="app-tour.js?v=42" defer></script>
+  <script src="academic-platform.js?v=42" defer></script>
 </body>
 </html>
