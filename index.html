@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="calendar-colors.css?v=26" />
   <link rel="stylesheet" href="item-form.css?v=26" />
   <link rel="stylesheet" href="academic-platform.css?v=42" />
-  <link rel="stylesheet" href="academic-platform-overrides.css?v=42" />
+  <link rel="stylesheet" href="academic-platform-overrides.css?v=43" />
   <link rel="stylesheet" href="app-tour.css?v=34" />
   <title>NTU Semester Planner</title>
 </head>
@@ -110,16 +110,17 @@
 
       <section id="modulesView" class="view">
         <div class="section-title"><div><p class="kicker">PUBLIC NTU CATALOGUE PILOT</p><h2>Explore modules</h2></div><span id="moduleDataFreshness" class="source-badge">Loading source…</span></div>
+        <div class="panel catalogue-controls"><label>Semester and study mode<select id="catalogueSelect" aria-describedby="catalogueStatus" disabled><option>Loading catalogues…</option></select></label><p id="catalogueStatus" class="fine-print" role="status">Checking published NTU catalogues…</p></div>
         <div class="panel module-toolbar"><label class="module-search">Search by code or title<input id="moduleSearch" type="search" autocomplete="off" placeholder="Try AB1501 or computing" /></label><div id="moduleScope" class="segmented scope-tabs"><button class="active" type="button" data-module-scope="relevant">Relevant to me</button><button type="button" data-module-scope="all">All modules</button><button type="button" data-module-scope="selected">My semester</button></div></div>
         <div class="catalogue-note"><b>Source-aware catalogue.</b><span>Eligibility is a recommendation until curriculum rules are verified with NTU. Registration and vacancies remain in STARS.</span></div>
-        <div id="moduleResults" class="module-results"></div>
+        <div id="moduleResults" class="module-results"></div><div class="module-pagination"><span id="moduleResultCount" class="fine-print" role="status"></span><button id="showMoreModules" class="secondary" type="button" hidden>Show 90 more modules</button></div>
       </section>
 
       <section id="plannerView" class="view">
         <div class="section-title"><div><p class="kicker">CONSTRAINT-BASED PLANNING</p><h2>Plan your semester</h2></div><button id="generatePlans" class="primary" type="button">✦ Generate options</button></div>
         <div class="academic-grid planner-layout">
           <form id="plannerPreferences" class="panel form-panel">
-            <h3>Your preferences</h3>
+            <h3>Your preferences</h3><label>Semester and study mode<select id="plannerCatalogueSelect" aria-describedby="plannerCatalogueStatus" disabled><option>Loading catalogues…</option></select></label><p id="plannerCatalogueStatus" class="fine-print" role="status"></p>
             <div class="planner-selection-head"><div><b id="plannerSelectionCount">0 modules selected</b><small id="plannerSelectionAu">0 AU</small></div><button class="text-button" type="button" data-go="modules">Explore modules →</button></div>
             <div id="plannerModules" class="planner-module-picker" role="group" aria-label="Modules to include"></div>
             <small>Click a module to add or remove it. No Ctrl or Command key is needed.</small>
@@ -236,6 +237,6 @@
   <script src="venue-guide.js?v=42" defer></script>
   <script src="app.js?v=42" defer></script>
   <script src="app-tour.js?v=42" defer></script>
-  <script src="academic-platform.js?v=42" defer></script>
+  <script src="academic-platform.js?v=43" defer></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
-const CACHE = 'ntu-planner-v42-notification-readiness';
+const CACHE = 'ntu-planner-v43-current-catalogues';
 const ASSETS = [
-  './?release=42',
-  'index.html?v=42',
+  './?release=43',
+  'index.html?v=43',
   'styles.css?v=26',
   'calendar-fixes.css?v=26',
   'photo-import.css?v=34',
@@ -15,11 +15,15 @@ const ASSETS = [
   'calendar-colors.css?v=26',
   'item-form.css?v=26',
   'academic-platform.css?v=42',
-  'academic-platform-overrides.css?v=42',
+  'academic-platform-overrides.css?v=43',
   'app-tour.css?v=34',
-  'academic-platform.js?v=42',
+  'academic-platform.js?v=43',
   'app-tour.js?v=42',
+  'data/catalogues.json',
   'data/modules-2026-s1.json',
+  'data/modules-2026-s2.json',
+  'data/modules-2026-s1-part-time.json',
+  'data/modules-2026-s2-part-time.json',
   'data/programme-au-requirements.json',
   'venue-data.js?v=42',
   'venue-guide.js?v=42',
@@ -53,7 +57,7 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(cache => cache.put(request, copy));
         return response;
       })
-      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=42') || caches.match('index.html?v=42')))
+      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=43') || caches.match('index.html?v=43')))
   );
 });
 

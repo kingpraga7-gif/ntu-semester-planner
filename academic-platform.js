@@ -7,6 +7,45 @@
   const facultyPrefixes={NBS:['AB','AC','BC','BU'],CCDS:['SC','CE','CZ','MH'],COE:['AE','BG','CB','CE','CH','CV','EE','EN','IE','MA','ME','MS','MT'],COS:['BS','CM','CY','MH','PH','SP'],CASS:['HA','HC','HE','HH','HL','HP','HS','HG'],NIE:['AA','AC','AD','AED','AG','AL','AM','AP','AS','AT'],LKC:['MED','LK']};
   let catalogue={meta:{moduleCount:0,warnings:['Catalogue has not loaded']},modules:[]},auCatalogue={meta:{},requirements:[]},moduleScope='relevant',lastPlans=[],planBuildMeta={},adminRole='',adminProfiles=[],adminAudit=[],checkedAdminUser='',onboardingStep=0;
 
+  let catalogueManifest={catalogues:[]},catalogues=new Map(),activeCatalogueId='',moduleLimit=90,catalogueError='';
+  const LEGACY_CATALOGUE='2026-s1-full-time';
+  function semesterSelection(){
+    const area=academic();
+    area.catalogueSelections??={[LEGACY_CATALOGUE]:[...area.semesterSelection]};
+    return area.catalogueSelections[activeCatalogueId||LEGACY_CATALOGUE]??=[];
+  }
+  function catalogueLabel(){return catalogueManifest.catalogues.find(entry=>entry.id===activeCatalogueId)?.label||'Catalogue unavailable'}
+  function selectCatalogue(id,persist=true){
+    activeCatalogueId=id;catalogue=catalogues.get(id)||{meta:{moduleCount:0,warnings:[]},modules:[]};
+    catalogueError=catalogues.has(id)?'':'This catalogue could not load. Reconnect and reload the page; your saved selections are kept.';
+    moduleLimit=90;lastPlans=[];$('#planResults').innerHTML='';$('#planSummary').hidden=false;
+    $('#planSummary').innerHTML='<b>Choose modules and generate options for this catalogue.</b><span>Your existing classes stay in your planner.</span>';
+    if(persist){academic().catalogueId=id;save()}else render();
+  }
+  function catalogueMatchesSemester(){
+    const entry=catalogueManifest.catalogues.find(item=>item.id===activeCatalogueId),start=bridge.getState().semester?.start;
+    if(!entry||!/^\d{4}-\d{2}-\d{2}$/.test(start||''))return false;
+    const [year,month]=start.split('-').map(Number);
+    return entry.semester==='1'?year===entry.academicYearStart&&month>=7:year===entry.academicYearStart+1&&month<=6;
+  }
+  function validateCatalogue(data,entry){
+    if(!Array.isArray(data?.modules)||data.modules.length!==entry.moduleCount||data.modules.length<(entry.studyMode==='part-time'?10:100)
+       ||data.meta?.academicYearStart!==entry.academicYearStart||String(data.meta?.semester)!==entry.semester||data.meta?.studyMode!==entry.studyMode
+       ||data.modules.some(module=>!module.code||!module.title||!Array.isArray(module.indexes)))throw Error('Catalogue validation failed');
+    return data;
+  }
+  async function loadCatalogues(){
+    try{
+      const response=await fetch('data/catalogues.json',{cache:'no-store'});if(!response.ok)throw Error('Catalogue index unavailable');
+      catalogueManifest=await response.json();if(!catalogueManifest.catalogues?.length)throw Error('Catalogue index is empty');
+      await Promise.all(catalogueManifest.catalogues.map(async entry=>{
+        try{const result=await fetch(entry.path,{cache:'no-store'});if(!result.ok)throw Error('Source unavailable');catalogues.set(entry.id,validateCatalogue(await result.json(),entry))}catch(error){console.warn(entry.id,error.message)}
+      }));
+      const requested=academic().catalogueId||catalogueManifest.defaultCatalogue;
+      selectCatalogue(catalogueManifest.catalogues.some(entry=>entry.id===requested)?requested:catalogueManifest.defaultCatalogue,false);
+    }catch(error){catalogueError='Module catalogues could not load. Reconnect and reload the page; your planner is kept.';render();notify(catalogueError)}
+  }
+
   function academic(){
     const state=bridge.getState();
     state.academic??={};
@@ -25,7 +64,12 @@
   function save(){bridge.save()}
   function notify(message){const toast=$('#toast');if(!toast)return;toast.textContent=message;toast.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>toast.classList.remove('show'),2600)}
   function totalCompleted(){return academic().completedTerms.reduce((sum,term)=>sum+(Number(term.au)||0),0)}
-  function currentAu(){const codes=[...new Set(bridge.getState().items.filter(item=>item.type==='class').map(item=>String(item.module||'').toUpperCase()).filter(Boolean))];return codes.reduce((sum,code)=>sum+(moduleByCode(code)?.au||0),0)}
+  function currentAu(){
+    const classes=bridge.getState().items.filter(item=>item.type==='class'),seen=new Set();let total=0;
+    for(const item of classes){const code=String(item.module||'').toUpperCase();if(!code||seen.has(code))continue;seen.add(code);
+      const source=catalogues.get(item.catalogueId||LEGACY_CATALOGUE);total+=Number(source?.modules.find(module=>module.code===code)?.au)||0;
+    }return total;
+  }
   function moduleByCode(code){return catalogue.modules.find(module=>module.code===code)}
   function codePrefix(code){return String(code).match(/^[A-Z]+/)?.[0]||''}
   function isRelevant(module){
@@ -65,7 +109,7 @@
   }
 
   function visibleModules(){
-    const query=$('#moduleSearch')?.value.trim().toLowerCase()||'',selected=new Set(academic().semesterSelection);
+    const query=$('#moduleSearch')?.value.trim().toLowerCase()||'',selected=new Set(semesterSelection());
     return catalogue.modules.filter(module=>{
       if(moduleScope==='relevant'&&!isRelevant(module))return false;
       if(moduleScope==='selected'&&!selected.has(module.code))return false;
@@ -73,30 +117,37 @@
     });
   }
   function renderModules(){
-    const date=catalogue.meta.retrievedAt?new Date(catalogue.meta.retrievedAt).toLocaleString('en-SG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'Unavailable';
-    $('#moduleDataFreshness').textContent=`${catalogue.meta.moduleCount||0} modules · ${date}`;
-    const results=visibleModules(),selected=new Set(academic().semesterSelection),shown=results.slice(0,90);
+    const date=catalogue.meta.retrievedAt?new Date(catalogue.meta.retrievedAt).toLocaleString('en-SG',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Singapore'}):'Unavailable';
+    const stale=!!catalogue.meta.retrievedAt&&Date.now()-Date.parse(catalogue.meta.retrievedAt)>14*86400000;
+    $('#moduleDataFreshness').textContent=catalogueError?'Source unavailable':`${catalogue.meta.moduleCount||0} modules · ${date} SGT`;
+    $('#moduleDataFreshness').classList.toggle('warning',stale||!!catalogueError);
+    for(const id of ['catalogueSelect','plannerCatalogueSelect']){const select=$('#'+id);select.innerHTML=catalogueManifest.catalogues.map(entry=>`<option value="${safe(entry.id)}">${safe(entry.label)}</option>`).join('');select.value=activeCatalogueId;select.disabled=!catalogueManifest.catalogues.length}
+    const missing=semesterSelection().filter(code=>!moduleByCode(code));
+    $('#catalogueStatus').textContent=catalogueError||`${catalogueLabel()}. ${stale?'This snapshot is over 14 days old; check NTU for changes. ':'Refreshed from NTU WISH. '}${catalogue.meta.notices?.length?catalogue.meta.notices.join(' · ')+'. ':''}${missing.length?`${missing.join(', ')} are no longer listed in this catalogue; saved selections have been kept.`:''}`;
+    $('#plannerCatalogueStatus').textContent=`Planning with ${catalogueLabel()}. ${catalogueMatchesSemester()?'Semester dates match this catalogue.':'Update your semester dates in Settings before applying a timetable from this term.'}`;
+    const results=visibleModules(),selected=new Set(semesterSelection()),shown=results.slice(0,moduleLimit);
     $('#moduleResults').innerHTML=shown.map(module=>`<article class="module-card" data-module-card="${safe(module.code)}"><div class="module-card-head"><span class="module-code">${safe(module.code)}</span><span class="module-au">${module.au??'—'} AU</span></div><h3>${safe(module.title)}</h3><p>${safe(module.prerequisites?`Prerequisite: ${module.prerequisites}`:(module.notes?.[0]||'Published class schedule available.'))}</p><div class="module-meta"><span>${module.indexes.length} index${module.indexes.length===1?'':'es'}</span><span>${isRelevant(module)?'Suggested for profile':'Explore option'}</span></div><footer><button class="details-button" type="button" data-module-detail="${safe(module.code)}">View details</button><button class="shortlist-button ${selected.has(module.code)?'selected':''}" type="button" data-semester-module="${safe(module.code)}">${selected.has(module.code)?'✓ In semester':'＋ Add to semester'}</button></footer></article>`).join('')||'<div class="empty panel">No modules match this view.</div>';
-    $('#moduleLimitNote')?.remove();if(results.length>shown.length)$('#moduleResults').insertAdjacentHTML('afterend',`<p id="moduleLimitNote" class="fine-print">Showing the first ${shown.length} of ${results.length} matches. Refine your search to find a specific module.</p>`);
+    $('#moduleResultCount').textContent=`Showing ${shown.length} of ${results.length} matching modules`;
+    $('#showMoreModules').hidden=shown.length>=results.length;
     renderPlannerModuleOptions();
   }
   function renderPlannerModuleOptions(){
-    const picker=$('#plannerModules');if(!picker)return;const codes=academic().semesterSelection,modules=codes.map(moduleByCode).filter(Boolean),totalAu=modules.reduce((sum,module)=>sum+(Number(module.au)||0),0);
+    const picker=$('#plannerModules');if(!picker)return;const codes=semesterSelection(),modules=codes.map(moduleByCode).filter(Boolean),totalAu=modules.reduce((sum,module)=>sum+(Number(module.au)||0),0);
     $('#plannerSelectionCount').textContent=`${modules.length} module${modules.length===1?'':'s'} selected`;
     $('#plannerSelectionAu').textContent=`${totalAu} AU`;
-    picker.innerHTML=modules.map(module=>`<button class="planner-module-toggle selected" type="button" data-semester-module="${safe(module.code)}" aria-pressed="true"><i>✓</i><span><strong>${safe(module.code)}</strong><small>${safe(module.title)}</small></span><span>${module.au??'—'} AU</span></button>`).join('')||'<div class="empty">No modules selected yet. Add them from Explore modules.</div>';
+    picker.innerHTML=codes.filter(code=>!moduleByCode(code)).map(code=>`<button class="planner-module-toggle" type="button" data-semester-module="${safe(code)}"><i>×</i><span><strong>${safe(code)}</strong><small>No longer published in this catalogue · click to remove</small></span></button>`).join('')+modules.map(module=>`<button class="planner-module-toggle selected" type="button" data-semester-module="${safe(module.code)}" aria-pressed="true"><i>✓</i><span><strong>${safe(module.code)}</strong><small>${safe(module.title)}</small></span><span>${module.au??'—'} AU</span></button>`).join('')||'<div class="empty">No modules selected yet. Add them from Explore modules.</div>';
   }
 
   function toggleSemesterModule(code){
-    const selection=academic().semesterSelection,index=selection.indexOf(code);
+    const selection=semesterSelection(),index=selection.indexOf(code);
     if(index>=0)selection.splice(index,1);else selection.push(code);
     if(!academic().shortlist.includes(code))academic().shortlist.push(code);
     save();notify(index>=0?`${code} removed from this semester`:`${code} added to this semester`);
   }
 
   function openModule(code){
-    const module=moduleByCode(code);if(!module)return;const selected=academic().semesterSelection.includes(code);
-    $('#moduleDialogContent').innerHTML=`<div class="module-detail"><div class="dialog-head"><div><p class="kicker">${safe(module.code)} · ${module.au??'—'} AU</p><h2>${safe(module.title)}</h2></div><button class="close" type="button" data-close-module aria-label="Close">×</button></div><div class="module-detail-grid"><div class="detail-box"><small>Prerequisites</small><b>${safe(module.prerequisites||'Not stated in the public schedule')}</b></div><div class="detail-box"><small>Profile match</small><b>${isRelevant(module)?'Suggested by pilot faculty rules':'Available in Explore all'}</b></div></div>${module.notes?.length?`<div class="catalogue-note"><b>Published remarks</b><span>${safe(module.notes.join(' · '))}</span></div>`:''}<h3>Published indexes</h3><div class="index-list">${module.indexes.slice(0,30).map(index=>`<article class="index-card"><header><span>Index ${safe(index.index)}</span><span>${index.sessions.length} session${index.sessions.length===1?'':'s'}</span></header>${index.sessions.map(session=>`<div class="session-line"><b>${safe(session.type)}</b><span>${safe(session.day)} ${safe(session.start)}–${safe(session.end)} · ${safe(session.venue||'TBA')}</span><span>${safe(session.weeks||'Every teaching week')}</span></div>`).join('')}</article>`).join('')}${module.indexes.length>30?`<p class="fine-print">Showing 30 of ${module.indexes.length} published indexes.</p>`:''}</div><div class="dialog-actions"><button class="secondary" type="button" data-source-link>Open official source</button><span></span><button class="primary" type="button" data-semester-module="${safe(code)}">${selected?'Remove from semester':'Add to semester'}</button></div></div>`;
+    const module=moduleByCode(code);if(!module)return;const selected=semesterSelection().includes(code);
+    $('#moduleDialogContent').innerHTML=`<div class="module-detail"><div class="dialog-head"><div><p class="kicker">${safe(module.code)} · ${module.au??'—'} AU</p><h2>${safe(module.title)}</h2></div><button class="close" type="button" data-close-module aria-label="Close">×</button></div><div class="module-detail-grid"><div class="detail-box"><small>Prerequisites</small><b>${safe(module.prerequisites||'Not stated in the public schedule')}</b></div><div class="detail-box"><small>Profile match</small><b>${isRelevant(module)?'Suggested by pilot faculty rules':'Available in Explore all'}</b></div></div>${module.notes?.length?`<div class="catalogue-note"><b>Published remarks</b><span>${safe(module.notes.join(' · '))}</span></div>`:''}<h3>Published indexes · ${safe(catalogueLabel())}</h3>${!module.indexes.length?'<p class="notice">NTU has not published class indexes for this module yet. It cannot be scheduled until they are available.</p>':''}<div class="index-list">${module.indexes.slice(0,30).map(index=>`<article class="index-card"><header><span>Index ${safe(index.index)}</span><span>${index.sessions.length} session${index.sessions.length===1?'':'s'}</span></header>${index.sessions.map(session=>`<div class="session-line"><b>${safe(session.type)}</b><span>${safe(session.day)} ${safe(session.start)}–${safe(session.end)} · ${safe(session.venue||'TBA')}</span><span>${safe(session.weeks||'Every teaching week')}</span></div>`).join('')}</article>`).join('')}${module.indexes.length>30?`<p class="fine-print">Showing 30 of ${module.indexes.length} published indexes.</p>`:''}</div><div class="dialog-actions"><button class="secondary" type="button" data-source-link>Open official source</button><span></span><button class="primary" type="button" data-semester-module="${safe(code)}">${selected?'Remove from semester':'Add to semester'}</button></div></div>`;
     $('#moduleDialog').showModal();
   }
 
@@ -124,6 +175,7 @@
     return module.indexes.map(index=>{const specialCount=index.sessions.filter(specialSession).length,sessions=index.sessions.filter(session=>!specialSession(session)&&session.day&&session.start&&session.end).map(session=>({...session,module:module.code,title:module.title,index:index.index}));return{module:module.code,index:index.index,specialCount,sessions}}).filter(candidate=>candidate.sessions.length);
   }
   function buildPlans(codes,preferences){
+    if(codes.some(code=>!moduleByCode(code))){planBuildMeta={moduleCount:codes.length,evaluated:0,blockedModule:codes.find(code=>!moduleByCode(code))};return[]}
     const requested=[...new Set(codes)].map(moduleByCode).filter(Boolean),ordered=requested.map(module=>({module,candidates:indexCandidates(module)})).sort((left,right)=>left.candidates.length-right.candidates.length);planBuildMeta={moduleCount:requested.length,evaluated:0,blockedModule:''};
     const missing=ordered.find(entry=>!entry.candidates.length);if(missing){planBuildMeta.blockedModule=missing.module.code;return[]}
     const beamWidth=requested.length<=6?1200:requested.length<=9?650:350;let beam=[{chosen:[],sessions:[],score:100}];
@@ -149,13 +201,13 @@
     holder.innerHTML=plans.map((plan,number)=>`<article class="plan-card"><header><div><b>Option ${number+1}</b><small>${plan.chosen.map(item=>`${item.module} ${item.index}`).join(' · ')}</small></div><span class="plan-score">${Math.max(0,plan.score)} fit</span></header><div class="plan-card-body"><div class="plan-days">${dayOrder.slice(0,5).map(day=>`<div class="plan-day"><b>${day.slice(0,3).toUpperCase()}</b>${plan.sessions.filter(item=>item.day===day).sort((a,b)=>a.start.localeCompare(b.start)).map(item=>`<div class="plan-session"><strong>${safe(item.module)} · ${safe(item.type)}</strong><span>${safe(item.start)}–${safe(item.end)}</span><span>${safe(item.venue||'TBA')}</span><span>${safe(item.weeks||'Every teaching week')}</span></div>`).join('')||'<div class="plan-session">Free</div>'}</div>`).join('')}</div><div class="plan-reasons">${plan.reasons.map(reason=>`<span>${safe(reason)}</span>`).join('')}</div><div class="dialog-actions"><span></span><button class="primary" type="button" data-use-plan="${number}">Use this timetable</button></div></div></article>`).join('');
   }
   function usePlan(index){
-    const plan=lastPlans[index];if(!plan)return;const specialWarning=plan.specialCount?` ${plan.specialCount} special-date session${plan.specialCount===1?' was':'s were'} not added because the public listing does not provide a normal teaching-week recurrence; verify those dates in the official listing.`:'';if(!confirm(`Replace current classes with this generated option? Assignments, tasks and personal events will stay.${specialWarning}`))return;
-    const state=bridge.getState(),kept=state.items.filter(item=>item.type!=='class'),classes=plan.sessions.map(session=>({id:crypto.randomUUID(),type:'class',title:`${session.title} · ${session.type}`,module:session.module,day:session.day,startTime:session.start,endTime:session.end,location:session.venue,weeks:session.weeks,reminder:30,index:session.index}));state.items=[...kept,...classes];save();notify(`${classes.length} class sessions added; your other plans were kept`)
+    const plan=lastPlans[index];if(!plan)return;if(!catalogueMatchesSemester()){notify('Set semester dates in Settings to match this catalogue before applying a timetable');return}const specialWarning=plan.specialCount?` ${plan.specialCount} special-date session${plan.specialCount===1?' was':'s were'} not added because the public listing does not provide a normal teaching-week recurrence; verify those dates in the official listing.`:'';if(!confirm(`Replace current classes with this generated option? Assignments, tasks and personal events will stay.${specialWarning}`))return;
+    const state=bridge.getState(),kept=state.items.filter(item=>item.type!=='class'),classes=plan.sessions.map(session=>({id:crypto.randomUUID(),type:'class',title:`${session.title} · ${session.type}`,module:session.module,day:session.day,startTime:session.start,endTime:session.end,location:session.venue,weeks:session.weeks,reminder:30,index:session.index,catalogueId:activeCatalogueId}));state.items=[...kept,...classes];save();notify(`${classes.length} class sessions added; your other plans were kept`)
   }
 
   function renderExams(){
     const state=bridge.getState(),personal=academic().personalExams.map(exam=>({...exam,kind:'personal'})),assignments=state.items.filter(item=>item.type==='assignment').map(item=>({id:item.id,title:item.title,module:item.module,date:item.date,startTime:item.endTime,venue:'',kind:'assignment'}));
-    const official=academic().semesterSelection.map(moduleByCode).filter(module=>module?.exam?.date).map(module=>({id:`official-${module.code}`,title:module.title,module:module.code,...module.exam,kind:'official'}));
+    const official=semesterSelection().map(moduleByCode).filter(module=>module?.exam?.date).map(module=>({id:`official-${module.code}`,title:module.title,module:module.code,...module.exam,kind:'official'}));
     const rows=[...official,...personal,...assignments].filter(row=>row.date).sort((a,b)=>a.date.localeCompare(b.date)||(a.startTime||'').localeCompare(b.startTime||''));
     $('#examTimeline').innerHTML=rows.map(row=>`<article class="exam-row ${row.kind}"><time>${new Date(`${row.date}T12:00:00`).toLocaleDateString('en-SG',{day:'numeric',month:'short'})}<small>${safe(row.startTime||'Time not set')}</small></time><i class="exam-dot"></i><div><b>${safe(row.title)}</b><small>${safe(row.module||'General')} · ${safe(row.venue||({official:'Official venue to verify',assignment:'Assignment deadline'}[row.kind]||'Venue not set'))}</small></div>${row.kind==='personal'?`<button type="button" data-remove-exam="${safe(row.id)}">Remove</button>`:'<span></span>'}</article>`).join('')||'<div class="empty panel">No exams or assessments added yet.</div>';
   }
@@ -318,8 +370,10 @@
 
   $('#academicProfileForm').addEventListener('submit',event=>{event.preventDefault();academic().profile={...academic().profile,...Object.fromEntries(new FormData(event.currentTarget)),...auProfileMetadata(event.currentTarget)};academic().onboarding={status:'complete',completed:true,completedAt:new Date().toISOString()};save();notify('Academic profile saved')});
   $('#completedTermForm').addEventListener('submit',event=>{event.preventDefault();const values=Object.fromEntries(new FormData(event.currentTarget));academic().completedTerms.push({id:crypto.randomUUID(),label:values.label.trim(),au:Number(values.au)});event.currentTarget.reset();save();notify('Completed semester added')});
-  $('#moduleSearch').addEventListener('input',renderModules);
-  $('#generatePlans').addEventListener('click',()=>{const form=$('#plannerPreferences'),codes=[...academic().semesterSelection];if(!codes.length)return notify('Add at least one module to your semester');const preferences={earliest:form.elements.earliest.value||'00:00',latest:form.elements.latest.value||'23:59',freeDay:form.elements.freeDay.value,compact:form.elements.compact.checked,noExamClash:form.elements.noExamClash.checked},button=$('#generatePlans');academic().preferences=preferences;save();button.disabled=true;$('#planSummary').hidden=false;$('#planSummary').innerHTML=`<span class="planner-working">Checking published indexes for ${codes.length} module${codes.length===1?'':'s'}…</span>`;$('#planResults').innerHTML='';setTimeout(()=>{try{renderPlans(buildPlans(codes,preferences))}finally{button.disabled=false}},30)});
+  $('#moduleSearch').addEventListener('input',()=>{moduleLimit=90;renderModules()});
+  for(const id of ['catalogueSelect','plannerCatalogueSelect'])$('#'+id).addEventListener('change',event=>selectCatalogue(event.target.value));
+  $('#showMoreModules').addEventListener('click',()=>{moduleLimit+=90;renderModules()});
+  $('#generatePlans').addEventListener('click',()=>{const form=$('#plannerPreferences'),codes=[...semesterSelection()];if(!codes.length)return notify('Add at least one module to your semester');const preferences={earliest:form.elements.earliest.value||'00:00',latest:form.elements.latest.value||'23:59',freeDay:form.elements.freeDay.value,compact:form.elements.compact.checked,noExamClash:form.elements.noExamClash.checked},button=$('#generatePlans');academic().preferences=preferences;save();button.disabled=true;$('#planSummary').hidden=false;$('#planSummary').innerHTML=`<span class="planner-working">Checking published indexes for ${codes.length} module${codes.length===1?'':'s'}…</span>`;$('#planResults').innerHTML='';setTimeout(()=>{try{renderPlans(buildPlans(codes,preferences))}finally{button.disabled=false}},30)});
   $('#addPersonalExam').addEventListener('click',()=>{$('#examForm').reset();$('#examForm').elements.date.value=new Date().toISOString().slice(0,10);$('#examDialog').showModal()});
   $('#examForm').addEventListener('submit',event=>{event.preventDefault();const exam=Object.fromEntries(new FormData(event.currentTarget));academic().personalExams.push({id:crypto.randomUUID(),...exam});save();$('#examDialog').close();notify('Assessment added')});
   $('#aiCreditGrantForm').addEventListener('submit',grantAiCredits);
@@ -327,7 +381,7 @@
   document.addEventListener('click',event=>{
     const creditAccount=event.target.closest('[data-credit-account]');if(creditAccount){const form=$('#aiCreditGrantForm'),input=form?.elements.accountLabel;if(input){input.value=creditAccount.dataset.creditAccount;input.focus();form.scrollIntoView({behavior:'smooth',block:'center'});$('#aiCreditGrantStatus').textContent=creditAccount.dataset.creditAccount+' selected. Choose the number of extra scans.'}return}
     const applyAu=event.target.closest('[data-apply-au]');if(applyAu){const form=$('#'+applyAu.dataset.auForm),suggestion=auCatalogue.requirements.find(item=>item.id===applyAu.dataset.applyAu);if(form&&suggestion){form.elements.totalRequiredAu.value=suggestion.totalAu;form.dataset.auManual='false';renderAuRecommendation(form,form.id==='onboardingForm'?'onboardingAuRecommendation':'profileAuRecommendation')}return}
-    const scope=event.target.closest('[data-module-scope]');if(scope){moduleScope=scope.dataset.moduleScope;$$('[data-module-scope]').forEach(button=>button.classList.toggle('active',button===scope));renderModules();return}
+    const scope=event.target.closest('[data-module-scope]');if(scope){moduleLimit=90;moduleScope=scope.dataset.moduleScope;$$('[data-module-scope]').forEach(button=>button.classList.toggle('active',button===scope));renderModules();return}
     const semesterModule=event.target.closest('[data-semester-module]');if(semesterModule){const code=semesterModule.dataset.semesterModule;toggleSemesterModule(code);if($('#moduleDialog').open)openModule(code);return}
     const shortlist=event.target.closest('[data-shortlist]');if(shortlist){toggleSemesterModule(shortlist.dataset.shortlist);return}
     const detail=event.target.closest('[data-module-detail]');if(detail){openModule(detail.dataset.moduleDetail);return}
@@ -349,7 +403,7 @@
   applyPlannerPreferences();
   window.addEventListener('planner-auth-changed',()=>{checkedAdminUser='';detectAdmin();if($('#onboardingDialog')?.open){fillOnboarding();setOnboardingStep(onboardingStep)}});
   fetch('data/programme-au-requirements.json',{cache:'no-store'}).then(response=>{if(!response.ok)throw Error(`AU source returned ${response.status}`);return response.json()}).then(data=>{if(!Array.isArray(data.requirements))throw Error('AU source validation failed');auCatalogue=data;renderProgrammeOptions();render()}).catch(()=>{auCatalogue={meta:{},requirements:[]};render()});
-  fetch('data/modules-2026-s1.json',{cache:'no-store'}).then(response=>{if(!response.ok)throw Error(`Catalogue returned ${response.status}`);return response.json()}).then(data=>{if(!Array.isArray(data.modules)||data.modules.length<100)throw Error('Catalogue validation failed');catalogue=data;render()}).catch(error=>{catalogue.meta.warnings=[error.message];render();notify('Public module catalogue could not load')});
+  loadCatalogues();
   setTimeout(detectAdmin,1200);
   render();
   if(academic().onboarding.status==='new'&&!academic().onboarding.completed)setTimeout(()=>openOnboarding(0),350);

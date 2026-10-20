@@ -1,6 +1,40 @@
 # NTU Semester Planner MVP
 
 A dependency-free, responsive Progressive Web App for classes, assignments, personal events, study blocks, reminders and campus navigation.
+
+## Module catalogue refresh — 20 October 2026
+
+Explore modules now reads `data/catalogues.json` instead of a hard-coded August Semester 1 snapshot. NTU's public form currently publishes AY 2026/27 Semesters 1 and 2. Both semesters and both study modes are included; the newest published full-time catalogue opens by default unless the student has chosen another catalogue.
+
+| Catalogue | Modules | Indexes | Class sessions |
+| --- | ---: | ---: | ---: |
+| Semester 1, full-time | 1,117 | 4,521 | 8,869 |
+| Semester 1, part-time | 68 | 85 | 137 |
+| Semester 2, full-time | 1,089 | 4,258 | 9,585 |
+| Semester 2, part-time | 40 | 54 | 158 |
+
+These are separate offering lists, not counts of unique modules across the university. Students can switch catalogues in Explore modules or Plan semester. Search and Show more expose all records in the selected catalogue. Each snapshot displays its actual retrieval date in Singapore time and warns after 14 days. This remains a published snapshot, not a live vacancy feed.
+
+Existing Semester 1 module selections migrate into their own selection bucket. New selections are isolated by semester and study mode; existing classes, tasks and assignments are preserved. Generated plans cannot be applied against semester dates from another term. PH4511 is retained in Semester 2 with an explicit notice because NTU has not published its class indexes.
+
+See [the source research and comparison](MODULE-CATALOGUE-RESEARCH.md) for the scope, checks and changes from the previous data.
+
+### Refresh all published terms
+
+Install the importer dependency, then run:
+
+```powershell
+python -m pip install -r scripts/requirements.txt
+python scripts/refresh_public_catalogues.py --academic-year 2026
+python -m unittest discover -s tests -v
+```
+
+The refresh discovers regular semesters from NTU's public form, fetches both full-time and part-time schedules, validates every response, and replaces the manifest last. It refuses unpublished/wrong terms, malformed schedule structures, invalid times and unexpectedly small results. Source hashes and retrieval timestamps are saved. It does not access private NTU systems or touch planner/user data.
+
+To refresh only one snapshot, use `scripts/scrape_public_wish.py --academic-year 2026 --semester 2 --study-mode full-time`; output filenames now follow the requested term rather than always overwriting Semester 1. The full refresh is preferred because it also updates the manifest.
+
+Browser regression checks are in `tests/catalogue-browser.cjs`. With Playwright installed, run `node tests/catalogue-browser.cjs`; `BROWSER_EXECUTABLE` can point to an installed Chromium browser and `TEST_OUTPUT` can select a screenshot directory. The checks use an isolated local server and block external services, so they never sign into real accounts or change cloud data.
+
 ## Release 33 public premium reader and owner credits
 
 Every signed-in account can use the premium registration-table reader without a shared access code. The server validates the user's Supabase session and provides 2 scans per Singapore calendar day and 10 per calendar month. The verified owner can securely grant extra scan credits by account email from the owner-only Admin view. Anonymous users keep the free on-device reader.
