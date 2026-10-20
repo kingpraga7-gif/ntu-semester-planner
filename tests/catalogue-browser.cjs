@@ -15,13 +15,14 @@ const server=http.createServer(async(req,res)=>{try{const file=path.resolve(root
  async function context(options={}){const c=await browser.newContext({serviceWorkers:'block',...options});await c.route('**/*',route=>{const u=new URL(route.request().url());return u.hostname==='127.0.0.1'?route.continue():route.abort()});await c.addInitScript(state=>{localStorage.setItem('ntu-planner-v1',JSON.stringify(state));localStorage.setItem('ntu-planner-guided-tour-v1','tested')},seed);const page=await c.newPage();page.on('pageerror',error=>errors.push(error.message));return{c,page}}
  try{
  const {c,page}=await context({viewport:{width:1440,height:1000}});
- await page.goto(url);await page.waitForFunction(()=>document.querySelector('#catalogueSelect').options.length===4&&!document.querySelector('#catalogueSelect').disabled);
+ await page.goto(url);await page.waitForFunction(()=>document.querySelector('#catalogueSelect').options.length===5&&!document.querySelector('#catalogueSelect').disabled);
  await page.locator('[data-view="modules"]').click();
- assert.equal(await page.locator('#catalogueSelect').inputValue(),'2026-s2-full-time');
- assert.match(await page.locator('#moduleDataFreshness').innerText(),/1089 modules/);
+ assert.equal(await page.locator('#catalogueSelect').inputValue(),'2026-s2-ntumods');
+ assert.match(await page.locator('#moduleDataFreshness').innerText(),/1092 modules/);
  await page.locator('[data-module-scope="all"]').click();
  assert.equal(await page.locator('.module-card').count(),90);
  await page.locator('#showMoreModules').click();assert.equal(await page.locator('.module-card').count(),180);
+ await page.locator('#moduleSearch').fill('BS2010');assert.equal(await page.locator('.module-card').count(),1);await page.locator('[data-module-detail="BS2010"]').click();assert.match(await page.locator('#moduleDialogContent').innerText(),/unconfirmed/);await page.locator('[data-close-module]').click();
  await page.locator('#moduleSearch').fill('PH4511');assert.equal(await page.locator('.module-card').count(),1);
  await page.locator('[data-module-detail="PH4511"]').click();assert.match(await page.locator('#moduleDialogContent').innerText(),/not published class indexes/);
  await page.locator('[data-close-module]').click();
@@ -39,9 +40,9 @@ const server=http.createServer(async(req,res)=>{try{const file=path.resolve(root
  assert.equal(await page.locator('#planResults .plan-card').count(),0);
  await page.locator('[data-view="modules"]').click();await page.locator('#catalogueSelect').selectOption('2026-s2-part-time');assert.equal(await page.locator('.module-card').count(),40);
  await page.locator('#catalogueSelect').selectOption('2026-s1-part-time');assert.equal(await page.locator('.module-card').count(),68);
- await page.locator('#catalogueSelect').selectOption('2026-s2-full-time');
+ await page.locator('#catalogueSelect').selectOption('2026-s2-ntumods');
  let state=await page.evaluate(()=>JSON.parse(localStorage.getItem('ntu-planner-v1')));
- assert.deepEqual(state.items,seed.items);assert.deepEqual(state.academic.catalogueSelections['2026-s1-full-time'],['AB1201','MS4681']);assert.deepEqual(state.academic.catalogueSelections['2026-s2-full-time'],['AB1201']);
+ assert.deepEqual(state.items,seed.items);assert.deepEqual(state.academic.catalogueSelections['2026-s1-full-time'],['AB1201','MS4681']);assert.deepEqual(state.academic.catalogueSelections['2026-s2-ntumods'],['AB1201']);
  await page.screenshot({path:path.join(process.env.TEST_OUTPUT||root,'catalogue-desktop.png'),fullPage:false});
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -49,7 +50,7 @@ const server=http.createServer(async(req,res)=>{try{const file=path.resolve(root
  // Keyboard navigation must reach and operate the native catalogue selector.
  await page.locator('#catalogueSelect').focus();await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
  await c.close();
- const failure=await context();await failure.c.route('**/data/modules-2026-s2.json',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({modules:[]})}));
+ const failure=await context();await failure.c.route('**/data/modules-2026-s2-ntumods.json',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({modules:[]})}));
  await failure.page.goto(url);await failure.page.locator('[data-view="modules"]').click();await failure.page.waitForFunction(()=>document.querySelector('#catalogueStatus').textContent.includes('could not load'));
  assert.match(await failure.page.locator('#moduleDataFreshness').innerText(),/Source unavailable/);
  await failure.page.locator('#catalogueSelect').selectOption('2026-s1-full-time');assert.match(await failure.page.locator('#moduleDataFreshness').innerText(),/1117 modules/);

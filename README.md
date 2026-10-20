@@ -4,7 +4,23 @@ A dependency-free, responsive Progressive Web App for classes, assignments, pers
 
 ## Module catalogue refresh — 20 October 2026
 
-Explore modules now reads `data/catalogues.json` instead of a hard-coded August Semester 1 snapshot. NTU's public form currently publishes AY 2026/27 Semesters 1 and 2. Both semesters and both study modes are included; the newest published full-time catalogue opens by default unless the student has chosen another catalogue.
+Explore modules now reads `data/catalogues.json` instead of a hard-coded August Semester 1 snapshot. NTU's public form currently publishes AY 2026/27 Semesters 1 and 2. Both semesters and both study modes are included. The requested **NTUMods Semester 2 (all)** view now opens by default unless the student has chosen another catalogue.
+
+### NTUMods.com import
+
+The complete current [NTUMods public module browser](https://ntumods.com/mods) list has been imported: **1,092 unique codes and titles** for AY 2026/27 Semester 2. It is stored in `data/ntumods-2026-s2-list.json`, with retrieval time and source attribution. The combined view joins 1,087 matching codes to the same-term full-time/part-time NTU WISH records, exposing 4,307 matched indexes with mode labels. The four original NTU-only catalogues are retained.
+
+Five NTUMods codes have no exact current WISH match: BS2010, BS2110, BS3102, BS3332 and CS4027. They remain searchable with an explicit notice, unknown AU and no invented timetable. Conversely, BS2030, BS3120, RE6005, RE6012 and RE6016 remain available in the original NTU catalogues even though they are absent from NTUMods' current list. SC1002 is absent from both sources.
+
+This is a current-list import, **not a copy of every historical record, description or exam on NTUMods**. Its documented bulk JSON export returned HTTP 403 and the browser download was blocked. The importer did not bypass these restrictions or crawl module APIs in a loop. Public module-browser listings were used for the complete current code/title list; NTU WISH supplied matched timetable details. The site's reported 4,306 indexes are not claimed to match the newer WISH-derived 4,307 indexes.
+
+To rebuild this view after refreshing the NTU snapshots:
+
+```powershell
+python scripts/import_ntumods.py --listing data/ntumods-2026-s2-list.json --academic-year 2026 --semester 2 --expected-count 1092
+```
+
+The importer also accepts a locally downloaded [NTUMods bulk module export](https://ntumods.com/data/api/modules.json), filters its historical records to the requested term, validates the published record count and keeps unsupported schedules unconfirmed. Refresh the cached listing and its retrieval timestamp when obtaining new source data. The [NTUMods developer terms](https://ntumods.com/developers) describe the free read-only data, caching guidance and absence of guarantees. NTUMods is an independent source; STARS remains authoritative for registration.
 
 | Catalogue | Modules | Indexes | Class sessions |
 | --- | ---: | ---: | ---: |

@@ -2,6 +2,18 @@
 
 Checked: **20 October 2026, Asia/Singapore**. Repository baseline: `8e0605aa53bae01b7f1f60167617210d4ec32e81`.
 
+## Follow-up: requested NTUMods.com import
+
+The current [NTUMods module browser](https://ntumods.com/mods) exposes a complete linked code/title list. All **1,092 unique records** were captured and checked against its stated count. Source: AY 2026/27 Semester 2; SC1002 is not present. The cached source listing and its retrieval timestamp are committed so the import is reproducible.
+
+Exact code comparison with the union of current full-time and part-time NTU WISH snapshots found 1,087 matches. NTUMods-only: BS2010, BS2110, BS3102, BS3332, CS4027. WISH-only: BS2030, BS3120, RE6005, RE6012, RE6016. Neither source is silently rewritten to agree with the other. The new NTUMods view retains all its records, while unmatched timetable/AU fields remain unknown. The original WISH views retain their complete data.
+
+Matched index identifiers and sessions are deduplicated across study modes, yielding 4,307 indexes in this joined view. This is newer WISH-derived detail, not a claim to reproduce NTUMods' separately reported 4,306-index snapshot. No current schedules are borrowed from a historical offering.
+
+The [documented bulk API](https://ntumods.com/developers) supplies module, index and exam exports, but requests here returned HTTP 403 (`1010`) and the browser download returned `ERR_BLOCKED_BY_CLIENT`. No controls were bypassed. Therefore descriptions, complete historical records, prerequisite graphs and NTUMods exam exports have **not** been imported. The current module list was obtained through readable public browser listings, without looping over individual module APIs. Source terms permit free read-only use and request caching, modest request rates, and clear accuracy warnings.
+
+`scripts/import_ntumods.py` accepts the cached listing or a user-downloaded bulk module file. Validation rejects partial lists, duplicate codes and cross-semester joins. Regression tests verify unmatched records are retained without fabricated AUs/times and that browser selections and personal planner entries survive the new default catalogue.
+
 ## Official sources
 
 - [NTU public Class Schedule](https://wish.wis.ntu.edu.sg/webexe/owa/aus_schedule.main): the live form defaults to `2026;2` and also offers `2026;1`. These denote AY 2026/27 Semesters 2 and 1. The form explicitly separates full-time (`F`) and part-time (`P`) searches.
