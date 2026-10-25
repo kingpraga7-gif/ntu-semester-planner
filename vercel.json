@@ -1,5 +1,8 @@
 {
   "functions": {
+    "api/plan-preferences.js": {
+      "maxDuration": 60
+    },
     "api/read-timetable.js": {
       "maxDuration": 60
     }

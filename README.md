@@ -1,6 +1,56 @@
 # NTU Semester Planner MVP
 
 A dependency-free, responsive Progressive Web App for classes, assignments, personal events, study blocks, reminders and campus navigation.
+
+## Module catalogue refresh — 20 October 2026
+
+Explore modules now reads `data/catalogues.json` instead of a hard-coded August Semester 1 snapshot. NTU's public form currently publishes AY 2026/27 Semesters 1 and 2. Both semesters and both study modes are included. The requested **NTUMods Semester 2 (all)** view now opens by default unless the student has chosen another catalogue.
+
+### NTUMods.com import
+
+The complete current [NTUMods public module browser](https://ntumods.com/mods) list has been imported: **1,092 unique codes and titles** for AY 2026/27 Semester 2. It is stored in `data/ntumods-2026-s2-list.json`, with retrieval time and source attribution. The combined view joins 1,087 matching codes to the same-term full-time/part-time NTU WISH records, exposing 4,307 matched indexes with mode labels. The four original NTU-only catalogues are retained.
+
+Five NTUMods codes have no exact current WISH match: BS2010, BS2110, BS3102, BS3332 and CS4027. They remain searchable with an explicit notice, unknown AU and no invented timetable. Conversely, BS2030, BS3120, RE6005, RE6012 and RE6016 remain available in the original NTU catalogues even though they are absent from NTUMods' current list. SC1002 is absent from both sources.
+
+This is a current-list import, **not a copy of every historical record, description or exam on NTUMods**. Its documented bulk JSON export returned HTTP 403 and the browser download was blocked. The importer did not bypass these restrictions or crawl module APIs in a loop. Public module-browser listings were used for the complete current code/title list; NTU WISH supplied matched timetable details. The site's reported 4,306 indexes are not claimed to match the newer WISH-derived 4,307 indexes.
+
+To rebuild this view after refreshing the NTU snapshots:
+
+```powershell
+python scripts/import_ntumods.py --listing data/ntumods-2026-s2-list.json --academic-year 2026 --semester 2 --expected-count 1092
+```
+
+The importer also accepts a locally downloaded [NTUMods bulk module export](https://ntumods.com/data/api/modules.json), filters its historical records to the requested term, validates the published record count and keeps unsupported schedules unconfirmed. Refresh the cached listing and its retrieval timestamp when obtaining new source data. The [NTUMods developer terms](https://ntumods.com/developers) describe the free read-only data, caching guidance and absence of guarantees. NTUMods is an independent source; STARS remains authoritative for registration.
+
+| Catalogue | Modules | Indexes | Class sessions |
+| --- | ---: | ---: | ---: |
+| Semester 1, full-time | 1,117 | 4,521 | 8,869 |
+| Semester 1, part-time | 68 | 85 | 137 |
+| Semester 2, full-time | 1,089 | 4,258 | 9,585 |
+| Semester 2, part-time | 40 | 54 | 158 |
+
+These are separate offering lists, not counts of unique modules across the university. Students can switch catalogues in Explore modules or Plan semester. Search and Show more expose all records in the selected catalogue. Each snapshot displays its actual retrieval date in Singapore time and warns after 14 days. This remains a published snapshot, not a live vacancy feed.
+
+Existing Semester 1 module selections migrate into their own selection bucket. New selections are isolated by semester and study mode; existing classes, tasks and assignments are preserved. Generated plans cannot be applied against semester dates from another term. PH4511 is retained in Semester 2 with an explicit notice because NTU has not published its class indexes.
+
+See [the source research and comparison](MODULE-CATALOGUE-RESEARCH.md) for the scope, checks and changes from the previous data.
+
+### Refresh all published terms
+
+Install the importer dependency, then run:
+
+```powershell
+python -m pip install -r scripts/requirements.txt
+python scripts/refresh_public_catalogues.py --academic-year 2026
+python -m unittest discover -s tests -v
+```
+
+The refresh discovers regular semesters from NTU's public form, fetches both full-time and part-time schedules, validates every response, and replaces the manifest last. It refuses unpublished/wrong terms, malformed schedule structures, invalid times and unexpectedly small results. Source hashes and retrieval timestamps are saved. It does not access private NTU systems or touch planner/user data.
+
+To refresh only one snapshot, use `scripts/scrape_public_wish.py --academic-year 2026 --semester 2 --study-mode full-time`; output filenames now follow the requested term rather than always overwriting Semester 1. The full refresh is preferred because it also updates the manifest.
+
+Browser regression checks are in `tests/catalogue-browser.cjs`. With Playwright installed, run `node tests/catalogue-browser.cjs`; `BROWSER_EXECUTABLE` can point to an installed Chromium browser and `TEST_OUTPUT` can select a screenshot directory. The checks use an isolated local server and block external services, so they never sign into real accounts or change cloud data.
+
 ## Release 33 public premium reader and owner credits
 
 Every signed-in account can use the premium registration-table reader without a shared access code. The server validates the user's Supabase session and provides 2 scans per Singapore calendar day and 10 per calendar month. The verified owner can securely grant extra scan credits by account email from the owner-only Admin view. Anonymous users keep the free on-device reader.
@@ -97,6 +147,10 @@ Selecting **Find room** opens a phone-friendly guide containing a room-specific 
 The directory itself requires no paid API and works offline after the PWA assets have been cached. Map directions, live photos and official-source links require an internet connection.
 
 ## Secure AI reader setup
+
+### AI semester planning
+
+A natural-language preference box is available in **Plan your semester**. It reuses the existing server key and shared photo-reader allowance; timetable calculation itself runs locally. Users review editable required/flexible preferences before comparing up to three actual class-index combinations. See [AI-PLANNER-REVIEW.md](AI-PLANNER-REVIEW.md) for supported rules, limitations, configuration, tests and live verification. Run `node scripts/preview-planner.cjs` for an isolated manual preview at `http://127.0.0.1:4174/`.
 
 The AI endpoint is implemented in `api/read-timetable.js`. The OpenAI API key is read only from the server environment and is never placed in the browser files.
 
