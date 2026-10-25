@@ -1,7 +1,7 @@
-const CACHE = 'ntu-planner-v44-ntumods-catalogue';
+const CACHE = 'ntu-planner-v45-ai-preferences';
 const ASSETS = [
-  './?release=44',
-  'index.html?v=44',
+  './?release=45',
+  'index.html?v=45',
   'styles.css?v=26',
   'calendar-fixes.css?v=26',
   'photo-import.css?v=34',
@@ -15,9 +15,12 @@ const ASSETS = [
   'calendar-colors.css?v=26',
   'item-form.css?v=26',
   'academic-platform.css?v=42',
-  'academic-platform-overrides.css?v=43',
+  'academic-platform-overrides.css?v=45',
   'app-tour.css?v=34',
-  'academic-platform.js?v=44',
+  'planner-preferences.js?v=45',
+  'planner-engine.js?v=45',
+  'planner-assistant.js?v=45',
+  'academic-platform.js?v=45',
   'app-tour.js?v=42',
   'data/catalogues.json',
   'data/modules-2026-s2-ntumods.json',
@@ -28,7 +31,7 @@ const ASSETS = [
   'data/programme-au-requirements.json',
   'venue-data.js?v=42',
   'venue-guide.js?v=42',
-  'app.js?v=42',
+  'app.js?v=45',
   'manifest.webmanifest?v=42',
   'icon.svg?v=26',
   'assets/registration-upload-guide-v1.png',
@@ -49,6 +52,7 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const { request } = event;
+  if (new URL(request.url).pathname.startsWith('/api/')) return;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
   event.respondWith(
@@ -58,7 +62,7 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(cache => cache.put(request, copy));
         return response;
       })
-      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=44') || caches.match('index.html?v=44')))
+      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=45') || caches.match('index.html?v=45')))
   );
 });
 

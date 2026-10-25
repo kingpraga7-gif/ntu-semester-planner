@@ -148,6 +148,10 @@ The directory itself requires no paid API and works offline after the PWA assets
 
 ## Secure AI reader setup
 
+### AI semester planning
+
+A natural-language preference box is available in **Plan your semester**. It reuses the existing server key and shared photo-reader allowance; timetable calculation itself runs locally. Users review editable required/flexible preferences before comparing up to three actual class-index combinations. See [AI-PLANNER-REVIEW.md](AI-PLANNER-REVIEW.md) for supported rules, limitations, configuration, tests and live verification. Run `node scripts/preview-planner.cjs` for an isolated manual preview at `http://127.0.0.1:4174/`.
+
 The AI endpoint is implemented in `api/read-timetable.js`. The OpenAI API key is read only from the server environment and is never placed in the browser files.
 
 1. Deploy this folder as a Vercel project.

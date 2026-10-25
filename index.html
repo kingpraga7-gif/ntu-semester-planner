@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="calendar-colors.css?v=26" />
   <link rel="stylesheet" href="item-form.css?v=26" />
   <link rel="stylesheet" href="academic-platform.css?v=42" />
-  <link rel="stylesheet" href="academic-platform-overrides.css?v=43" />
+  <link rel="stylesheet" href="academic-platform-overrides.css?v=45" />
   <link rel="stylesheet" href="app-tour.css?v=34" />
   <title>NTU Semester Planner</title>
 </head>
@@ -117,18 +117,40 @@
       </section>
 
       <section id="plannerView" class="view">
-        <div class="section-title"><div><p class="kicker">CONSTRAINT-BASED PLANNING</p><h2>Plan your semester</h2></div><button id="generatePlans" class="primary" type="button">✦ Generate options</button></div>
+        <div class="section-title"><div><p class="kicker">YOUR WEEK, YOUR WAY</p><h2>Plan your semester</h2></div><div class="button-row"><button id="cancelPlannerWork" class="secondary" type="button" hidden>Stop</button><button id="generatePlans" class="primary" type="button">Generate timetables</button></div></div>
+        <section class="panel planner-ai-panel" aria-labelledby="plannerAiHeading">
+          <div class="planner-ai-intro"><span class="planner-step">1</span><div><h3 id="plannerAiHeading">Describe your ideal week</h3><p>Tell us what matters. Review the preferences, then compare real class indexes.</p></div></div>
+          <label for="plannerPrompt">What would you like your timetable to look like?</label>
+          <textarea id="plannerPrompt" maxlength="1000" rows="3" placeholder="Only Monday, Wednesday and Friday. No classes before 10 am. I'd prefer tutorials after lectures in the same week." aria-describedby="plannerAiPrivacy plannerPromptCount"></textarea>
+          <div class="planner-prompt-footer"><div class="planner-examples"><button type="button" data-planner-example="Only Monday, Wednesday and Friday. No classes before 10 am.">Three-day week</button><button type="button" data-planner-example="Keep Tuesday free. Prefer tutorials after lectures in the same week, with short gaps between classes.">A day to recharge</button></div><small id="plannerPromptCount">0/1,000</small></div>
+          <p id="plannerAiPrivacy" class="fine-print">Interpret preferences sends only this text to OpenAI and uses one allowance shared with photo imports. Attempts may count even if AI fails. Editing rules and generating timetables are free of AI charges. Avoid including personal details.</p>
+          <div class="button-row"><button id="interpretPreferences" class="primary" type="button">Interpret preferences</button><button id="useManualPreferences" class="secondary" type="button">Use manual preferences</button></div>
+          <p id="plannerAiStatus" class="planner-ai-status" role="status" aria-live="polite">AI is optional. You can set all preferences yourself below.</p>
+          <div id="plannerAiNotes" class="planner-ai-notes" hidden></div>
+        </section>
         <div class="academic-grid planner-layout">
           <form id="plannerPreferences" class="panel form-panel">
-            <h3>Your preferences</h3><label>Semester and study mode<select id="plannerCatalogueSelect" aria-describedby="plannerCatalogueStatus" disabled><option>Loading catalogues…</option></select></label><p id="plannerCatalogueStatus" class="fine-print" role="status"></p>
+            <h3 id="plannerReviewTitle" tabindex="-1">2 · Review your preferences</h3><label>Semester and study mode<select id="plannerCatalogueSelect" aria-describedby="plannerCatalogueStatus" disabled><option>Loading catalogues…</option></select></label><p id="plannerCatalogueStatus" class="fine-print" role="status"></p>
             <div class="planner-selection-head"><div><b id="plannerSelectionCount">0 modules selected</b><small id="plannerSelectionAu">0 AU</small></div><button class="text-button" type="button" data-go="modules">Explore modules →</button></div>
             <div id="plannerModules" class="planner-module-picker" role="group" aria-label="Modules to include"></div>
             <small>Click a module to add or remove it. No Ctrl or Command key is needed.</small>
-            <div class="form-row"><label>Earliest class<input name="earliest" type="time" value="09:30" /></label><label>Latest finish<input name="latest" type="time" value="18:30" /></label></div>
-            <label>Preferred free day<select name="freeDay"><option value="">No preference</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select></label>
-            <label class="check-line"><input name="compact" type="checkbox" checked /> Prefer a compact timetable with fewer long gaps</label>
-            <label class="check-line"><input name="noExamClash" type="checkbox" checked /> Reject known examination clashes</label>
-            <p class="fine-print">The engine checks explicit rules. AI can later translate natural-language preferences, but it should not invent valid combinations.</p>
+            <fieldset id="plannerRuleFields" class="planner-rule-fields"><legend>Rules for your week</legend>
+              <p class="fine-print">Required rules must be met. Flexible rules rank options and show any trade-offs.</p>
+              <fieldset class="planner-days-field"><legend>Days classes may fall on</legend><div class="planner-day-choices">
+                <label><input name="allowedDays" type="checkbox" value="Monday" checked />Mon</label><label><input name="allowedDays" type="checkbox" value="Tuesday" checked />Tue</label><label><input name="allowedDays" type="checkbox" value="Wednesday" checked />Wed</label><label><input name="allowedDays" type="checkbox" value="Thursday" checked />Thu</label><label><input name="allowedDays" type="checkbox" value="Friday" checked />Fri</label><label><input name="allowedDays" type="checkbox" value="Saturday" checked />Sat</label><label><input name="allowedDays" type="checkbox" value="Sunday" checked />Sun</label>
+              </div><label class="check-line"><input name="daysRequired" type="checkbox" /> Require classes to stay within these days</label></fieldset>
+              <div class="form-row"><label>Earliest start<input name="earliest" type="time" /></label><label>Latest finish<input name="latest" type="time" /></label></div>
+              <label class="check-line"><input name="hoursRequired" type="checkbox" /> These hours are required</label>
+              <label>Maximum distinct class days<select name="maxDays"><option value="">No limit</option><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="4">4 days</option><option value="5">5 days</option><option value="6">6 days</option><option value="7">7 days</option></select></label>
+              <label class="check-line"><input name="maxDaysRequired" type="checkbox" /> This maximum is required</label>
+              <label>Tutorials after lectures<select name="tutorialOrder" aria-describedby="tutorialOrderHelp"><option value="none">No preference</option><option value="same-week">After all lectures in the same week</option><option value="same-day">After lectures on the same day</option></select></label>
+              <p id="tutorialOrderHelp" class="fine-print">Within each module, in teaching weeks containing both. A week runs Monday–Sunday. Same-day needs a lecture on that day. This checks the timetable, not lesson content.</p>
+              <label class="check-line"><input name="tutorialRequired" type="checkbox" /> Tutorial order is required</label>
+              <label class="check-line"><input name="compact" type="checkbox" checked /> Prefer shorter gaps between classes</label>
+            </fieldset>
+            <p class="fine-print">Class clashes are always rejected. Exam clashes, vacancies, travel time and personal events need a separate check. Up to 12 modules per search.</p>
+            <label id="plannerAiReview" class="check-line planner-ai-review" hidden><input id="confirmPlannerPreferences" type="checkbox" /> I've reviewed these rules, resolved the assumptions, and understand any unsupported requests won't be applied.</label>
+            <button id="comparePlans" class="primary" type="submit">3 · Compare timetables</button>
           </form>
           <section><div id="planSummary" class="planner-empty panel"><b>Add modules to this semester to begin.</b><span>The planner will compare published indexes and explain why each option fits.</span></div><div id="planResults" class="plan-results"></div></section>
         </div>
@@ -235,8 +257,11 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="venue-data.js?v=42" defer></script>
   <script src="venue-guide.js?v=42" defer></script>
-  <script src="app.js?v=42" defer></script>
+  <script src="app.js?v=45" defer></script>
   <script src="app-tour.js?v=42" defer></script>
-  <script src="academic-platform.js?v=44" defer></script>
+  <script src="planner-preferences.js?v=45" defer></script>
+  <script src="planner-engine.js?v=45" defer></script>
+  <script src="planner-assistant.js?v=45" defer></script>
+  <script src="academic-platform.js?v=45" defer></script>
 </body>
 </html>

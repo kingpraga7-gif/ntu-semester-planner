@@ -28,8 +28,8 @@ const server=http.createServer(async(req,res)=>{try{const file=path.resolve(root
  await page.locator('[data-close-module]').click();
  await page.locator('#moduleSearch').fill('ZZZZ999999');assert.equal(await page.locator('.module-card').count(),0);assert.equal(await page.locator('#showMoreModules').isVisible(),false);
  await page.locator('#moduleSearch').fill('AB1201');await page.locator('[data-semester-module="AB1201"]').first().click();
- await page.locator('[data-view="planner"]').click();await page.locator('#generatePlans').click();await page.locator('#planResults [data-use-plan]').first().waitFor();
- await page.locator('#planResults [data-use-plan]').first().click();assert.match(await page.locator('#toast').innerText(),/Set semester dates/);assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('ntu-planner-v1')).items),seed.items);
+ await page.locator('[data-view="planner"]').click();await page.locator('#generatePlans').click();await page.locator('#planResults [data-apply-ai-plan]').first().waitFor();
+ await page.locator('#planResults [data-apply-ai-plan]').first().click();assert.match(await page.locator('#toast').innerText(),/Set semester dates/);assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('ntu-planner-v1')).items),seed.items);
  await page.locator('[data-view="modules"]').click();
  await page.locator('#moduleSearch').fill('');
  await page.locator('#catalogueSelect').selectOption('2026-s1-full-time');

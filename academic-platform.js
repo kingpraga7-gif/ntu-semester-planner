@@ -5,7 +5,7 @@
   const safe=value=>String(value??'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
   const dayOrder=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
   const facultyPrefixes={NBS:['AB','AC','BC','BU'],CCDS:['SC','CE','CZ','MH'],COE:['AE','BG','CB','CE','CH','CV','EE','EN','IE','MA','ME','MS','MT'],COS:['BS','CM','CY','MH','PH','SP'],CASS:['HA','HC','HE','HH','HL','HP','HS','HG'],NIE:['AA','AC','AD','AED','AG','AL','AM','AP','AS','AT'],LKC:['MED','LK']};
-  let catalogue={meta:{moduleCount:0,warnings:['Catalogue has not loaded']},modules:[]},auCatalogue={meta:{},requirements:[]},moduleScope='relevant',lastPlans=[],planBuildMeta={},adminRole='',adminProfiles=[],adminAudit=[],checkedAdminUser='',onboardingStep=0;
+  let catalogue={meta:{moduleCount:0,warnings:['Catalogue has not loaded']},modules:[]},auCatalogue={meta:{},requirements:[]},moduleScope='relevant',plannerAssistant=null,adminRole='',adminProfiles=[],adminAudit=[],checkedAdminUser='',onboardingStep=0;
 
   let catalogueManifest={catalogues:[]},catalogues=new Map(),activeCatalogueId='',moduleLimit=90,catalogueError='';
   const LEGACY_CATALOGUE='2026-s1-full-time';
@@ -18,7 +18,7 @@
   function selectCatalogue(id,persist=true){
     activeCatalogueId=id;catalogue=catalogues.get(id)||{meta:{moduleCount:0,warnings:[]},modules:[]};
     catalogueError=catalogues.has(id)?'':'This catalogue could not load. Reconnect and reload the page; your saved selections are kept.';
-    moduleLimit=90;lastPlans=[];$('#planResults').innerHTML='';$('#planSummary').hidden=false;
+    moduleLimit=90;plannerAssistant?.invalidate();$('#planResults').innerHTML='';$('#planSummary').hidden=false;
     $('#planSummary').innerHTML='<b>Choose modules and generate options for this catalogue.</b><span>Your existing classes stay in your planner.</span>';
     if(persist){academic().catalogueId=id;save()}else render();
   }
@@ -142,6 +142,7 @@
     const selection=semesterSelection(),index=selection.indexOf(code);
     if(index>=0)selection.splice(index,1);else selection.push(code);
     if(!academic().shortlist.includes(code))academic().shortlist.push(code);
+    plannerAssistant?.invalidate('Module selection changed. Generate fresh options.');
     save();notify(index>=0?`${code} removed from this semester`:`${code} added to this semester`);
   }
 
@@ -151,58 +152,12 @@
     $('#moduleDialog').showModal();
   }
 
-  const minutes=value=>{const [hour,minute]=String(value||'00:00').split(':').map(Number);return hour*60+minute};
-  const specialSession=session=>/not conducted during teaching weeks/i.test(session.weeks||'');
-  function sessionWeeks(session){
-    const text=String(session.weeks||'').trim();if(!text)return new Set(Array.from({length:30},(_,index)=>index+1));
-    if(specialSession(session))return new Set();
-    const match=text.match(/(?:WK|WEEK|WKS)\s*[:.]?\s*([0-9,\-–—\s]+)/i),source=(match?.[1]||text).replace(/[–—]/g,'-'),weeks=new Set();
-    source.split(',').forEach(part=>{const numbers=part.match(/\d+/g)?.map(Number)||[];if(numbers.length>=2&&part.includes('-'))for(let week=Math.min(numbers[0],numbers[1]);week<=Math.max(numbers[0],numbers[1])&&week<=30;week++)weeks.add(week);else numbers.forEach(week=>{if(week>=1&&week<=30)weeks.add(week)})});
-    return weeks;
-  }
-  function sessionsClash(left,right){if(left.day!==right.day||minutes(left.start)>=minutes(right.end)||minutes(right.start)>=minutes(left.end))return false;const rightWeeks=sessionWeeks(right);return [...sessionWeeks(left)].some(week=>rightWeeks.has(week))}
-  function scoreSchedule(all,chosen,preferences){
-    const days=new Set(all.map(item=>item.day)),earliest=minutes(preferences.earliest),latest=minutes(preferences.latest);let score=100,reasons=[];
-    const outside=all.filter(item=>minutes(item.start)<earliest||minutes(item.end)>latest).length;score-=outside*9;if(!outside)reasons.push('Within preferred hours');
-    if(preferences.freeDay){if(days.has(preferences.freeDay))score-=18;else reasons.push(`${preferences.freeDay} stays free`)}
-    score-=days.size*2;if(days.size<=3)reasons.push(`${days.size} campus days`);
-    let gapMinutes=0;dayOrder.forEach(day=>{const daySessions=all.filter(item=>item.day===day).sort((a,b)=>minutes(a.start)-minutes(b.start));for(let i=1;i<daySessions.length;i++)gapMinutes+=Math.max(0,minutes(daySessions[i].start)-minutes(daySessions[i-1].end))});
-    if(preferences.compact){score-=Math.floor(gapMinutes/60)*2;if(gapMinutes<=120)reasons.push('Compact class gaps')}
-    const specialCount=chosen.reduce((sum,item)=>sum+(item.specialCount||0),0);if(specialCount)reasons.push(`${specialCount} special-date session${specialCount===1?'':'s'} need verification`);
-    reasons.unshift(`${chosen.length} modules included`);return{score,reasons,gapMinutes,specialCount};
-  }
-  function indexCandidates(module){
-    return module.indexes.map(index=>{const specialCount=index.sessions.filter(specialSession).length,sessions=index.sessions.filter(session=>!specialSession(session)&&session.day&&session.start&&session.end).map(session=>({...session,module:module.code,title:module.title,index:index.index}));return{module:module.code,index:index.index,specialCount,sessions}}).filter(candidate=>candidate.sessions.length);
-  }
-  function buildPlans(codes,preferences){
-    if(codes.some(code=>!moduleByCode(code))){planBuildMeta={moduleCount:codes.length,evaluated:0,blockedModule:codes.find(code=>!moduleByCode(code))};return[]}
-    const requested=[...new Set(codes)].map(moduleByCode).filter(Boolean),ordered=requested.map(module=>({module,candidates:indexCandidates(module)})).sort((left,right)=>left.candidates.length-right.candidates.length);planBuildMeta={moduleCount:requested.length,evaluated:0,blockedModule:''};
-    const missing=ordered.find(entry=>!entry.candidates.length);if(missing){planBuildMeta.blockedModule=missing.module.code;return[]}
-    const beamWidth=requested.length<=6?1200:requested.length<=9?650:350;let beam=[{chosen:[],sessions:[],score:100}];
-    for(const entry of ordered){
-      const next=[];
-      for(const partial of beam){
-        for(const candidate of entry.candidates){
-          planBuildMeta.evaluated++;
-          if(candidate.sessions.some(session=>partial.sessions.some(existing=>sessionsClash(session,existing))))continue;
-          const chosen=[...partial.chosen,{module:candidate.module,index:candidate.index,specialCount:candidate.specialCount}],sessions=[...partial.sessions,...candidate.sessions],scored=scoreSchedule(sessions,chosen,preferences);
-          next.push({chosen,sessions,score:scored.score,gapMinutes:scored.gapMinutes,specialCount:scored.specialCount,reasons:scored.reasons});
-        }
-      }
-      if(!next.length){planBuildMeta.blockedModule=entry.module.code;return[]}
-      next.sort((left,right)=>right.score-left.score||left.gapMinutes-right.gapMinutes);beam=next.slice(0,beamWidth);
-    }
-    return beam.sort((left,right)=>right.score-left.score||left.gapMinutes-right.gapMinutes).slice(0,6);
-  }
-  function renderPlans(plans){
-    lastPlans=plans;const holder=$('#planResults');
-    if(!plans.length){$('#planSummary').innerHTML=`<b>No clash-free combination was found${planBuildMeta.blockedModule?` after adding ${safe(planBuildMeta.blockedModule)}`:''}.</b><span>Try removing that module or changing your semester selection. Every selected module and its published indexes were considered.</span>`;$('#planSummary').hidden=false;holder.innerHTML='';return}
-    $('#planSummary').innerHTML=`<b>${plans.length} strongest option${plans.length===1?'':'s'} for ${planBuildMeta.moduleCount} module${planBuildMeta.moduleCount===1?'':'s'}.</b><span>${planBuildMeta.evaluated.toLocaleString('en-SG')} clash-pruned combinations checked. Vacancies and registration eligibility are not guaranteed.</span>`;$('#planSummary').hidden=false;
-    holder.innerHTML=plans.map((plan,number)=>`<article class="plan-card"><header><div><b>Option ${number+1}</b><small>${plan.chosen.map(item=>`${item.module} ${item.index}`).join(' · ')}</small></div><span class="plan-score">${Math.max(0,plan.score)} fit</span></header><div class="plan-card-body"><div class="plan-days">${dayOrder.slice(0,5).map(day=>`<div class="plan-day"><b>${day.slice(0,3).toUpperCase()}</b>${plan.sessions.filter(item=>item.day===day).sort((a,b)=>a.start.localeCompare(b.start)).map(item=>`<div class="plan-session"><strong>${safe(item.module)} · ${safe(item.type)}</strong><span>${safe(item.start)}–${safe(item.end)}</span><span>${safe(item.venue||'TBA')}</span><span>${safe(item.weeks||'Every teaching week')}</span></div>`).join('')||'<div class="plan-session">Free</div>'}</div>`).join('')}</div><div class="plan-reasons">${plan.reasons.map(reason=>`<span>${safe(reason)}</span>`).join('')}</div><div class="dialog-actions"><span></span><button class="primary" type="button" data-use-plan="${number}">Use this timetable</button></div></div></article>`).join('');
-  }
-  function usePlan(index){
-    const plan=lastPlans[index];if(!plan)return;if(!catalogueMatchesSemester()){notify('Set semester dates in Settings to match this catalogue before applying a timetable');return}const specialWarning=plan.specialCount?` ${plan.specialCount} special-date session${plan.specialCount===1?' was':'s were'} not added because the public listing does not provide a normal teaching-week recurrence; verify those dates in the official listing.`:'';if(!confirm(`Replace current classes with this generated option? Assignments, tasks and personal events will stay.${specialWarning}`))return;
-    const state=bridge.getState(),kept=state.items.filter(item=>item.type!=='class'),classes=plan.sessions.map(session=>({id:crypto.randomUUID(),type:'class',title:`${session.title} · ${session.type}`,module:session.module,day:session.day,startTime:session.start,endTime:session.end,location:session.venue,weeks:session.weeks,reminder:30,index:session.index,catalogueId:activeCatalogueId}));state.items=[...kept,...classes];save();notify(`${classes.length} class sessions added; your other plans were kept`)
+  function applyGeneratedPlan(plan){
+    if(!catalogueMatchesSemester()){notify('Set semester dates in Settings to match this catalogue before applying a timetable');return}
+    if(!confirm('Replace current classes with this generated option? Assignments, tasks and personal events will stay. Review exam times, class weeks and registration availability separately.'))return;
+    const state=bridge.getState(),kept=state.items.filter(item=>item.type!=='class');
+    const classes=plan.sessions.map(session=>({id:crypto.randomUUID(),type:'class',title:`${session.title} · ${session.type}`,module:session.module,day:session.day,startTime:session.start,endTime:session.end,location:session.venue,weeks:session.weeks,reminder:30,index:session.index,catalogueId:activeCatalogueId}));
+    state.items=[...kept,...classes];save();notify(`${classes.length} class sessions added; your other plans were kept`)
   }
 
   function renderExams(){
@@ -339,8 +294,8 @@
     const section=$(`.onboarding-step[data-onboarding-step="${onboardingStep}"]`);for(const input of section?.querySelectorAll('[required]')||[]){if(!input.checkValidity()){input.reportValidity();return false}}return true;
   }
   function applyPlannerPreferences(){
-    const form=$('#plannerPreferences'),preferences=academic().preferences;if(!form)return;
-    if(preferences.earliest)form.elements.earliest.value=preferences.earliest;if(preferences.latest)form.elements.latest.value=preferences.latest;if(preferences.freeDay!==undefined)form.elements.freeDay.value=preferences.freeDay||'';if(preferences.compact!==undefined)form.elements.compact.checked=!!preferences.compact;
+    plannerAssistant?.hydrate(academic().preferences);
+    plannerAssistant?.invalidate();
   }
   function finishOnboarding(event){
     event.preventDefault();if(newAccountNeedsGoogle()){setOnboardingStep(0);notify('Continue with Google before finishing your new account');return}const form=event.currentTarget,data=new FormData(form),values=Object.fromEntries(data),area=academic(),completedTarget=Math.max(0,Number(values.completedAu)||0);
@@ -373,7 +328,6 @@
   $('#moduleSearch').addEventListener('input',()=>{moduleLimit=90;renderModules()});
   for(const id of ['catalogueSelect','plannerCatalogueSelect'])$('#'+id).addEventListener('change',event=>selectCatalogue(event.target.value));
   $('#showMoreModules').addEventListener('click',()=>{moduleLimit+=90;renderModules()});
-  $('#generatePlans').addEventListener('click',()=>{const form=$('#plannerPreferences'),codes=[...semesterSelection()];if(!codes.length)return notify('Add at least one module to your semester');const preferences={earliest:form.elements.earliest.value||'00:00',latest:form.elements.latest.value||'23:59',freeDay:form.elements.freeDay.value,compact:form.elements.compact.checked,noExamClash:form.elements.noExamClash.checked},button=$('#generatePlans');academic().preferences=preferences;save();button.disabled=true;$('#planSummary').hidden=false;$('#planSummary').innerHTML=`<span class="planner-working">Checking published indexes for ${codes.length} module${codes.length===1?'':'s'}…</span>`;$('#planResults').innerHTML='';setTimeout(()=>{try{renderPlans(buildPlans(codes,preferences))}finally{button.disabled=false}},30)});
   $('#addPersonalExam').addEventListener('click',()=>{$('#examForm').reset();$('#examForm').elements.date.value=new Date().toISOString().slice(0,10);$('#examDialog').showModal()});
   $('#examForm').addEventListener('submit',event=>{event.preventDefault();const exam=Object.fromEntries(new FormData(event.currentTarget));academic().personalExams.push({id:crypto.randomUUID(),...exam});save();$('#examDialog').close();notify('Assessment added')});
   $('#aiCreditGrantForm').addEventListener('submit',grantAiCredits);
@@ -390,12 +344,16 @@
     const term=event.target.closest('[data-remove-term]');if(term){academic().completedTerms=academic().completedTerms.filter(item=>item.id!==term.dataset.removeTerm);save();return}
     const exam=event.target.closest('[data-remove-exam]');if(exam){academic().personalExams=academic().personalExams.filter(item=>item.id!==exam.dataset.removeExam);save();return}
     if(event.target.closest('[data-close-exam]')){$('#examDialog').close();return}
-    const plan=event.target.closest('[data-use-plan]');if(plan){usePlan(Number(plan.dataset.usePlan));return}
   });
   $('#moduleDialog').addEventListener('click',event=>{if(event.target===$('#moduleDialog'))$('#moduleDialog').close()});
   $('#examDialog').addEventListener('click',event=>{if(event.target===$('#examDialog'))$('#examDialog').close()});
 
   academic();
+  plannerAssistant=window.PlannerAssistant.init({
+    bridge,
+    getContext:()=>({id:activeCatalogueId,codes:[...semesterSelection()],modules:catalogue.modules,semester:bridge.getState().semester}),
+    applyPlan:applyGeneratedPlan
+  });
   mountOnboarding();
   wireAuForm($('#academicProfileForm'),'profileAuRecommendation');
   wireAuForm($('#onboardingForm'),'onboardingAuRecommendation');
