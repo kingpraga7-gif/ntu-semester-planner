@@ -1,7 +1,7 @@
-const CACHE = 'ntu-planner-v47-registered-au';
+const CACHE = 'ntu-planner-v48-double-degree';
 const ASSETS = [
-  './?release=47',
-  'index.html?v=47',
+  './?release=48',
+  'index.html?v=48',
   'styles.css?v=26',
   'calendar-fixes.css?v=26',
   'photo-import.css?v=34',
@@ -15,12 +15,12 @@ const ASSETS = [
   'calendar-colors.css?v=26',
   'item-form.css?v=26',
   'academic-platform.css?v=42',
-  'academic-platform-overrides.css?v=47',
+  'academic-platform-overrides.css?v=48',
   'app-tour.css?v=34',
   'planner-preferences.js?v=45',
   'planner-engine.js?v=45',
   'planner-assistant.js?v=45',
-  'academic-platform.js?v=47',
+  'academic-platform.js?v=48',
   'app-tour.js?v=42',
   'data/catalogues.json',
   'data/modules-2026-s2-ntumods.json',
@@ -31,8 +31,8 @@ const ASSETS = [
   'data/programme-au-requirements.json',
   'venue-data.js?v=42',
   'venue-guide.js?v=42',
-  'app.js?v=47',
-  'academic-records.js?v=47',
+  'app.js?v=48',
+  'academic-records.js?v=48',
   'manifest.webmanifest?v=42',
   'icon.svg?v=26',
   'assets/registration-upload-guide-v1.png',
@@ -63,7 +63,7 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(cache => cache.put(request, copy));
         return response;
       })
-      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=47') || caches.match('index.html?v=47')))
+      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=48') || caches.match('index.html?v=48')))
   );
 });
 

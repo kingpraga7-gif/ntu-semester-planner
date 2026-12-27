@@ -121,6 +121,15 @@
   function wireAuForm(form,targetId){if(!form)return;['programme','additionalPathway','intakeYear','pathway'].forEach(name=>form.elements[name]?.addEventListener('input',()=>renderAuRecommendation(form,targetId)));form.elements.totalRequiredAu?.addEventListener('input',()=>{form.dataset.auManual='true';renderAuRecommendation(form,targetId)})}
   function renderProgrammeOptions(){const list=$('#programmeOptions');if(list)list.innerHTML=[...new Set(auCatalogue.requirements.map(item=>item.programme))].sort().map(name=>`<option value="${safe(name)}"></option>`).join('')}
   function auProfileMetadata(form){const suggestion=findAuSuggestion(formAcademicProfile(form)),total=Number(form.elements.totalRequiredAu.value);return{totalRequiredAu:total,totalAuOverridden:!suggestion||total!==Number(suggestion.totalAu),totalAuSource:suggestion&&total===Number(suggestion.totalAu)?{id:suggestion.id,url:suggestion.sourceUrl,checkedAt:new Date().toISOString()}:null}}
+  const formatGpa=value=>value==null?'—':Number(value).toFixed(2);
+  const scopeLabel=(scope,names)=>({first:names[0],second:names[1],both:'Both degrees',neither:'Neither CGPA',unassigned:'Assign degree'})[scope]||'Assign degree';
+  function syncDegreeNames(form){
+    if(!form)return;
+    const fields=$('#doubleDegreeNames'),double=form.elements.pathway.value==='double',profile=academic().profile;
+    fields.hidden=!double;
+    const names=R.degreeNames({...profile,programme:form.elements.programme.value,firstDegreeName:'',secondDegreeName:''});
+    ['firstDegreeName','secondDegreeName'].forEach((name,index)=>{const input=form.elements[name];input.placeholder=names[index];if(!double)input.disabled=true;else input.disabled=false;});
+  }
   function renderDegree(){
     const profile=academic().profile,total=Number(profile.totalRequiredAu)||0,completed=totalCompleted(),registration=currentRegistration(),taking=registrationCompleted()?0:registration.total,remaining=Math.max(0,total-completed-taking),percent=total?Math.min(100,Math.round(completed/total*100)):0;
     $('#degreeSummary').innerHTML=`<article class="degree-stat hero"><small>DEGREE COMPLETION</small><strong>${percent}%</strong><div class="au-progress"><i style="width:${percent}%"></i></div><span>${safe(profile.programme||'Add your programme')}</span></article><article class="degree-stat"><small>COMPLETED</small><strong>${completed} AU</strong><span>Student-confirmed passes</span></article><article class="degree-stat"><small>IN PROGRESS</small><strong>${taking} AU</strong><span>${registrationCompleted()?'Results recorded':registration.declared!==null?'Confirmed registration total':registration.unknown?'Incomplete · review missing AUs':'From registered module AUs'}</span></article><article class="degree-stat"><small>ESTIMATED LEFT</small><strong>${remaining} AU</strong><span>Verify by requirement category</span></article>`;
@@ -129,12 +138,27 @@
     Object.entries(profile).forEach(([name,value])=>{if(form?.elements[name])form.elements[name].value=value??''});
     if(form){form.dataset.auManual=profile.totalAuOverridden?'true':'false';renderAuRecommendation(form,'profileAuRecommendation')}
     $('#profileStatus').textContent=bridge.isCloudReady()?'Cloud synced':'Local only';
-    const terms=academic().completedTerms,cgpa=R.cumulative(terms),fmt=value=>value==null?'—':value.toFixed(2);
-    $('#gpaSummary').innerHTML=`<article class="degree-stat hero"><small>CUMULATIVE GPA</small><strong>${fmt(cgpa.gpa)} / 5.00</strong><span>${cgpa.partial?'Partial estimate · some semesters have AU totals only':'Calculated from reviewed letter-graded courses'}</span></article><article class="degree-stat"><small>GPA-BEARING AUs</small><strong>${cgpa.gradedAu}</strong><span>Includes failed letter-graded courses</span></article>`;
+    for(const field of ['firstDegreeName','secondDegreeName'])form.elements[field].value=profile[field]||'';
+    syncDegreeNames(form);
+    const terms=academic().completedTerms,cgpa=R.cumulative(terms),fmt=formatGpa,double=profile.pathway==='double',names=R.degreeNames(profile);
+    $('#gpaSummary').classList.toggle('dual-gpa-summary',double);
+    if(double){
+      $('#gpaSummary').innerHTML=['first','second'].map((degree,index)=>{
+        const summary=R.degreeCumulative(terms,degree),reported=summary.reported!==null;
+        return `<article class="degree-stat hero"><small>${safe(names[index])} · CGPA</small><strong>${fmt(reported?summary.reported:summary.gpa)} / 5.00</strong><span>${reported?'Official value entered · '+safe(summary.reportedTerm):summary.partial?'Partial calculation · review degree allocations':'Calculated from reviewed degree courses'}</span><span>${summary.gradedAu} graded AU${summary.unassigned?' · '+summary.unassigned+' graded course(s) unassigned':''}${reported?' · Calculated: '+fmt(summary.gpa):''}</span></article>`;
+      }).join('');
+    }else{
+      $('#gpaSummary').innerHTML=`<article class="degree-stat hero"><small>CUMULATIVE GPA</small><strong>${fmt(cgpa.gpa)} / 5.00</strong><span>${cgpa.partial?'Partial estimate · some semesters have AU totals only':'Calculated from reviewed letter-graded courses'}</span></article><article class="degree-stat"><small>GPA-BEARING AUs</small><strong>${cgpa.gradedAu}</strong><span>Includes failed letter-graded courses</span></article>`;
+    }
     $('#completedTerms').innerHTML=[...terms].sort((a,b)=>(a.termKey||'').localeCompare(b.termKey||'')).map(term=>{
       const modules=term.modules||[],stats=R.stats(modules);
-      return `<article class="result-term"><div class="term-row"><div><b>${safe(term.label)}</b><small>${modules.length?modules.length+' modules · GPA '+fmt(stats.gpa):'Student-entered AU total'}</small></div><strong>${Number(term.au)||0} AU</strong><button type="button" data-remove-term="${safe(term.id)}" aria-label="Remove ${safe(term.label)}">×</button></div>${modules.length?`<div class="result-table"><table><thead><tr><th>Module</th><th>AU</th><th>Grade</th></tr></thead><tbody>${modules.map(m=>`<tr><td><b>${safe(m.module)}</b><small>${safe(m.title)}</small></td><td>${m.au}</td><td><b>${safe(m.grade)}</b></td></tr>`).join('')}</tbody></table></div><button type="button" class="text-button" data-edit-results="${safe(term.id)}">Edit results</button>`:''}</article>`;
+      const termGpas=double?['first','second'].map((degree,index)=>{
+        const value=R.degreeStats(modules,degree),reported=term.reported?.[degree];
+        return `<div class="degree-term-score"><small>${safe(names[index])}</small><strong>GPA ${fmt(R.validGpa(reported?.gpa)?Number(reported.gpa):value.gpa)}</strong><small>${value.gradedAu} graded AU${value.partial?' · partial':''}${R.validGpa(reported?.gpa)?' · reported (calculated '+fmt(value.gpa)+')':''}${R.validGpa(reported?.cgpa)?' · reported CGPA '+fmt(Number(reported.cgpa)):''}</small></div>`;
+      }).join(''):'';
+      return `<article class="result-term"><div class="term-row"><div><b>${safe(term.label)}</b><small>${modules.length?modules.length+' modules'+(double?'':' · GPA '+fmt(stats.gpa)):'Student-entered AU total'}</small></div><strong>${Number(term.au)||0} AU</strong><button type="button" data-remove-term="${safe(term.id)}" aria-label="Remove ${safe(term.label)}">×</button></div>${double?`<div class="degree-term-scores">${termGpas}</div>`:''}${modules.length?`<div class="result-table"><table><thead><tr><th>Module</th><th>AU</th><th>Grade</th>${double?'<th>Degree</th>':''}</tr></thead><tbody>${modules.map(m=>`<tr><td><b>${safe(m.module)}</b><small>${safe(m.title)}</small></td><td>${m.au}</td><td><b>${safe(m.grade)}</b></td>${double?`<td class="degree-scope ${R.scopeOf(m)==='unassigned'?'unassigned':''}">${safe(scopeLabel(R.scopeOf(m),names))}</td>`:''}</tr>`).join('')}</tbody></table></div>`:''}${modules.length||term.termKey?`<button type="button" class="text-button" data-edit-results="${safe(term.id)}">Edit results${double?' / degree allocation':''}</button>`:''}</article>`;
     }).join('')||'<div class="empty">No previous semesters recorded yet.</div>';
+
   }
 
   function visibleModules(){
@@ -352,49 +376,83 @@
   window.ensureAccountConsent=()=>openConsentDialog(false);
   window.manageAccountConsent=()=>openConsentDialog(true);
 
-  let editingResultId='', resultReadToken=0;
+  let editingResultId='', resultReadToken=0,reviewTermKey='',resultsDouble=false,resultsNames=['Degree 1','Degree 2'];
   function resultRow(row={}){
-    const div=document.createElement('div');div.className='result-edit-row';
-    div.innerHTML=`<label>Module<input name="module" required value="${safe(row.module)}" placeholder="AB1201" maxlength="15"></label><label>Course title<input name="title" value="${safe(row.title)}" maxlength="140"></label><label>AU<input name="au" type="number" min="0" max="30" step=".5" required value="${safe(row.au??'')}"></label><label>Grade<select name="grade" required><option value="">Select</option>${R.grades.map(g=>`<option value="${g}" ${g===row.grade?'selected':''}>${g}</option>`).join('')}</select></label><button type="button" class="secondary remove-result" aria-label="Remove module">×</button>`;
+    const div=document.createElement('div');div.className='result-edit-row'+(resultsDouble?' double-result-row':'');
+    div.innerHTML=`<label>Module<input name="module" required value="${safe(row.module)}" placeholder="AB1201" maxlength="15"></label><label>Course title<input name="title" value="${safe(row.title)}" maxlength="140"></label><label>AU<input name="au" type="number" min="0" max="30" step=".5" required value="${safe(row.au??'')}"></label><label>Grade<select name="grade" required><option value="">Select</option>${R.grades.map(g=>`<option value="${g}" ${g===row.grade?'selected':''}>${g}</option>`).join('')}</select></label>${resultsDouble?`<label class="degree-scope-field">CGPA allocation<select name="degreeScope">${['unassigned','first','second','both','neither'].map(scope=>`<option value="${scope}" ${R.scopeOf(row)===scope?'selected':''}>${safe(scopeLabel(scope,resultsNames))}</option>`).join('')}</select></label>`:row.degreeScope!==undefined?`<input type="hidden" name="degreeScope" value="${safe(R.scopeOf(row))}">`:''}<button type="button" class="secondary remove-result" aria-label="Remove module">×</button>`;
     $('#resultRows').append(div);
   }
   function resultRows(){return $$('.result-edit-row').map(row=>Object.fromEntries([...row.querySelectorAll('input,select')].map(input=>[input.name,input.value])))}
-  function previewResults(){try{const stats=R.stats(R.validateRows(resultRows()));$('#resultsPreview').textContent=`${stats.au} earned AU · ${stats.gradedAu} graded AU · GPA ${stats.gpa==null?'—':stats.gpa.toFixed(2)}`;}catch{$('#resultsPreview').textContent='Complete each module, AU and grade to calculate GPA.'}}
+  function readReported(){
+    const reported={};
+    if(!resultsDouble)return reported;
+    for(const degree of ['first','second']){
+      const entry={};
+      for(const metric of ['gpa','cgpa']){const raw=$(`#reported-${degree}-${metric}`).value;if(raw!==''){if(!R.validGpa(raw))throw Error('Reported GPA values must be between 0 and 5.');entry[metric]=Number(raw)}}
+      if(Object.keys(entry).length)reported[degree]=entry;
+    }
+    return reported;
+  }
+  function previewResults(){try{
+    const rows=R.validateRows(resultRows()),stats=R.stats(rows);
+    $('#resultsPreview').textContent=resultsDouble?`${stats.au} earned AU · ${resultsNames.map((name,index)=>{const score=R.degreeStats(rows,index===0?'first':'second');return name+' GPA '+formatGpa(score.gpa)+(score.partial?' (partial)':'')}).join(' · ')}${R.degreeStats(rows,'first').unassigned?' · '+R.degreeStats(rows,'first').unassigned+' graded course(s) need allocation':''}`:`${stats.au} earned AU · ${stats.gradedAu} graded AU · GPA ${formatGpa(stats.gpa)}`;
+    }catch{$('#resultsPreview').textContent='Complete each module, AU and grade to calculate GPA.'}}
+  function loadResultsTerm(key){
+    const term=academic().completedTerms.find(t=>t.termKey===key);
+    reviewTermKey=key;editingResultId=term?.id||'';$('#resultRows').innerHTML='';
+    (term?.modules?.length?term.modules:[{}]).forEach(resultRow);
+    $('#reportedDegreeGpaInputs').innerHTML=resultsDouble?['first','second'].map((degree,index)=>`<div class="reported-degree-fields"><b>${safe(resultsNames[index])}</b><label>Semester GPA<input id="reported-${degree}-gpa" type="number" min="0" max="5" step=".01" value="${safe(term?.reported?.[degree]?.gpa??'')}" placeholder="Optional"></label><label>Cumulative GPA<input id="reported-${degree}-cgpa" type="number" min="0" max="5" step=".01" value="${safe(term?.reported?.[degree]?.cgpa??'')}" placeholder="Optional"></label></div>`).join(''):'';
+    $('#reportedDegreeGpas').open=!!(resultsDouble&&term?.reported&&Object.keys(term.reported).length);
+    $('#resultsStatus').textContent=term?.modules?.length?'Existing results loaded. Edit them or import another report for this semester.':'Upload your report or enter results manually.';
+    previewResults();
+  }
   function openResults(term){
-    editingResultId=term?.id||'';resultReadToken++;
-    const form=$('#resultsForm');form.reset();$('#resultRows').innerHTML='';
+    resultReadToken++;const form=$('#resultsForm');form.reset();$('#resultRows').innerHTML='';
     const profile=academic().profile,active=R.termKey(bridge.getState().semester.start),[year]=active.split('-').map(Number),intake=Math.min(year,Number(profile.intakeYear)||year),options=[];
+    resultsDouble=profile.pathway==='double';resultsNames=R.degreeNames(profile);
+    $('#degreeReportOptions').hidden=!resultsDouble;$('#reportedDegreeGpas').hidden=!resultsDouble;
+    $('#resultsReportDegree').innerHTML=['unassigned','first','second','both'].map(scope=>`<option value="${scope}">${safe(scope==='unassigned'?'Mixed report / not sure — assign individually':scope==='both'?'Explicitly counts for both degrees':resultsNames[scope==='first'?0:1]+' report')}</option>`).join('');
     for(let y=intake;y<=year;y++)for(const sem of [1,2]){const key=y+'-s'+sem;if(key<=active)options.push({key,label:R.termLabel(R.termDates(y,sem).start,intake)})}
     const selected=term?.termKey||options.at(-2)?.key||active;
+    if(term?.termKey&&!options.some(o=>o.key===term.termKey))options.push({key:term.termKey,label:term.label});
     $('#resultsTerm').innerHTML=options.reverse().map(o=>`<option value="${o.key}">${safe(o.label)}</option>`).join('');$('#resultsTerm').value=selected;
-    $('#resultsReplace').innerHTML='<option value="">Do not replace</option>'+academic().completedTerms.filter(t=>!t.modules?.length).map(t=>`<option value="${safe(t.id)}">${safe(t.label)} · ${Number(t.au)||0} AU</option>`).join('');
-    (term?.modules?.length?term.modules:[{}]).forEach(resultRow);$('#resultsStatus').textContent='Upload your report or enter results manually.';$('#readResults').disabled=false;$('#readResultsAI').disabled=false;previewResults();$('#resultsDialog').showModal();
+    $('#resultsReplace').innerHTML='<option value="">Do not replace</option>'+academic().completedTerms.filter(t=>!t.modules?.length&&!t.termKey).map(t=>`<option value="${safe(t.id)}">${safe(t.label)} · ${Number(t.au)||0} AU</option>`).join('');
+    loadResultsTerm(selected);$('#readResults').disabled=false;$('#readResultsAI').disabled=false;$('#resultsDialog').showModal();
   }
   async function readResults(useAI){
     const files=[...$('#resultsPhotos').files];if(!files.length||files.length>3||files.some(f=>!f.type.startsWith('image/'))){$('#resultsStatus').textContent='Choose 1–3 image screenshots.';return}
     if(useAI&&!bridge.hasGoogleIdentity()){$('#resultsStatus').textContent='Continue with Google to use AI, or use the on-device reader.';return}
     if(useAI&&!confirm('Send the selected screenshots to the AI reader using one scan credit? Crop out identifying information first.'))return;
-    if(resultRows().some(r=>r.module)&&!confirm('Replace the current review rows with the screenshot extraction? Nothing is saved until you confirm results.'))return;
-    const token=++resultReadToken,status=$('#resultsStatus');$('#readResults').disabled=$('#readResultsAI').disabled=true;status.textContent='Reading screenshots…';let worker;
+    if(!resultsDouble&&resultRows().some(r=>r.module)&&!confirm('Replace the current review rows with the screenshot extraction? Nothing is saved until you confirm results.'))return;
+    const reportScope=resultsDouble?$('#resultsReportDegree').value:'unassigned';
+    const token=++resultReadToken,status=$('#resultsStatus');$('#readResults').disabled=$('#readResultsAI').disabled=true;$('#resultsTerm').disabled=true;status.textContent='Reading screenshots…';let worker;
     try{
-      let modules,warnings=[];
+      let modules,warnings=[],reportedGpa=null,reportedCgpa=null;
       if(useAI){
         const {data}=await bridge.getClient().auth.getSession(),accessToken=data.session?.access_token;if(!accessToken)throw Error('Sign in again to use AI.');
         const images=await Promise.all(files.map(prepareAIImage));
         const response=await fetch('/api/read-timetable',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+accessToken},body:JSON.stringify({mode:'results',images})});
-        const result=await response.json();if(!response.ok)throw Error(result.error||'AI reading failed');if(!result.isResultsReport)throw Error('Use screenshots from one NTU results semester.');modules=result.modules;warnings=result.warnings||[];
+        const result=await response.json();if(!response.ok)throw Error(result.error||'AI reading failed');if(!result.isResultsReport)throw Error('Use screenshots from one NTU results semester.');modules=result.modules;warnings=result.warnings||[];reportedGpa=result.reportedGpa;reportedCgpa=result.reportedCgpa;
       }else{
         await loadTesseract();worker=await Tesseract.createWorker('eng');const results=[];for(const file of files){const recognition=await worker.recognize(file);results.push(recognition.data.text)}modules=R.parseReport(results.join('\n'));
       }
       if(token!==resultReadToken||!$('#resultsDialog').open)return;
       if(!modules?.length)throw Error('No complete course rows detected. Try the AI reader or enter modules manually.');
-      $('#resultRows').innerHTML='';modules.forEach(resultRow);previewResults();status.textContent=`Found ${modules.length} module(s). Verify the selected semester, every grade and AU, and add any missing rows. ${warnings.join(' ')}`;
+      let reviewed=modules,conflicts=[];
+      if(resultsDouble){
+        const merged=R.mergeDegreeResults(resultRows(),modules,reportScope);reviewed=merged.modules;conflicts=merged.conflicts;
+        if(['first','second'].includes(reportScope)){
+          for(const [metric,value] of [['gpa',reportedGpa],['cgpa',reportedCgpa]])if(R.validGpa(value)){const input=$(`#reported-${reportScope}-${metric}`);if(input.value===''||Number(input.value)===Number(value)){input.value=Number(value);$('#reportedDegreeGpas').open=true}else warnings.push('A different reported '+metric.toUpperCase()+' already exists; verify it manually.');}
+        }
+      }
+      $('#resultRows').innerHTML='';reviewed.forEach(resultRow);previewResults();status.textContent=`Found ${modules.length} module(s)${resultsDouble?' · '+reviewed.length+' unique review rows':''}. Verify the semester, grade, AU${resultsDouble?' and degree allocation':''}, and add any missing rows. ${conflicts.length?'Conflicting rows kept for manual review: '+conflicts.join(', ')+'. ':''}${warnings.join(' ')}`;
     }catch(error){if(token===resultReadToken)status.textContent=error.message+' You can still enter or correct rows manually.'}
-    finally{if(worker)await worker.terminate().catch(()=>{});if(token===resultReadToken)$('#readResults').disabled=$('#readResultsAI').disabled=false;}
+    finally{if(worker)await worker.terminate().catch(()=>{});if(token===resultReadToken){$('#readResults').disabled=$('#readResultsAI').disabled=false;$('#resultsTerm').disabled=false;}}
   }
   $('#openResults').onclick=()=>openResults();
   $('#closeResults').onclick=()=>$('#resultsDialog').close();
-  $('#resultsDialog').addEventListener('close',()=>{resultReadToken++;});
+  $('#resultsDialog').addEventListener('close',()=>{resultReadToken++;$('#resultsTerm').disabled=false});
+  $('#resultsTerm').onchange=()=>{const key=$('#resultsTerm').value;if(key===reviewTermKey)return;if(resultRows().some(row=>row.module)&&!confirm('Switch semester and discard unsaved review changes?')){$('#resultsTerm').value=reviewTermKey;return}loadResultsTerm(key)};
   $('#readResults').onclick=()=>readResults(false);
   $('#readResultsAI').onclick=()=>readResults(true);
   $('#addResultRow').onclick=()=>{resultRow();previewResults()};
@@ -404,13 +462,14 @@
     event.preventDefault();
     try{
       if($('#readResults').disabled)throw Error('Wait for the screenshot reading to finish.');
-      const modules=R.validateRows(resultRows()),key=$('#resultsTerm').value,label=$('#resultsTerm').selectedOptions[0]?.textContent,stats=R.stats(modules),terms=academic().completedTerms;
+      const modules=R.validateRows(resultRows()),key=$('#resultsTerm').value,label=$('#resultsTerm').selectedOptions[0]?.textContent,stats=R.stats(modules),terms=academic().completedTerms,reported=readReported();
       if(!key||!label)throw Error('Choose a semester.');
       const existing=terms.find(t=>t.termKey===key),replaceId=$('#resultsReplace').value;
       if(existing&&existing.id!==editingResultId&&!confirm('Results already exist for this semester. Replace them with the reviewed rows?'))return;
+      if(resultsDouble&&R.degreeStats(modules,'first').unassigned&&!confirm('Some letter-graded courses are not assigned to a degree. Save partial CGPAs and review these courses later?'))return;
       if(!confirm(`Save ${modules.length} reviewed modules for ${label}? Confirm every row matches your official results.`))return;
       academic().completedTerms=terms.filter(t=>t.id!==editingResultId&&t.id!==replaceId&&t.termKey!==key);
-      academic().completedTerms.push({id:existing?.id||editingResultId||crypto.randomUUID(),label,termKey:key,au:stats.au,modules});
+      academic().completedTerms.push({id:existing?.id||editingResultId||crypto.randomUUID(),label,termKey:key,au:stats.au,modules,...(resultsDouble?{reported}:existing?.reported?{reported:existing.reported}:{})});
       $('#resultsDialog').close();save();notify('Semester results saved; GPA and CGPA updated');
     }catch(error){$('#resultsStatus').textContent=error.message;}
   };
@@ -433,6 +492,7 @@
     if(edit){const row=currentRegistration().modules.find(m=>m.module===edit.dataset.editRegistered),form=$('#registeredModuleForm');if(!row)return;form.elements.module.value=row.module;form.elements.title.value=row.title===row.module?'':row.title;form.elements.au.value=row.au??'';form.elements.au.focus();form.scrollIntoView({block:'nearest'});}
     if(remove){const record=registrationRecord(true);record.modules=(record.modules||[]).filter(m=>R.moduleCode(m.module)!==remove.dataset.removeRegistered);save();notify('Module AU override removed')}
   });
+  for(const field of ['pathway','programme'])$('#academicProfileForm').elements[field].addEventListener('input',()=>syncDegreeNames($('#academicProfileForm')));
   $('#academicProfileForm').addEventListener('submit',event=>{event.preventDefault();academic().profile={...academic().profile,...Object.fromEntries(new FormData(event.currentTarget)),...auProfileMetadata(event.currentTarget)};academic().onboarding={status:'complete',completed:true,completedAt:new Date().toISOString()};save();notify('Academic profile saved')});
   $('#completedTermForm').addEventListener('submit',event=>{event.preventDefault();const values=Object.fromEntries(new FormData(event.currentTarget));academic().completedTerms.push({id:crypto.randomUUID(),label:values.label.trim(),au:Number(values.au)});event.currentTarget.reset();save();notify('Completed semester added')});
   $('#moduleSearch').addEventListener('input',()=>{moduleLimit=90;renderModules()});

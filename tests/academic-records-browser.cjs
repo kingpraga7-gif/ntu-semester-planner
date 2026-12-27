@@ -9,7 +9,7 @@ const server=http.createServer(async(req,res)=>{try{let file=path.resolve(root,'
  const context=await browser.newContext({serviceWorkers:'block',timezoneId:'Asia/Singapore',viewport:{width:1280,height:900}});
  await context.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
  await context.addInitScript(()=>{
-  localStorage.setItem('ntu-planner-v1',JSON.stringify({semester:{name:'Sem 1',start:'2027-01-11',end:'2026-12-04'},items:[{id:'c',type:'class',title:'Financial Management',module:'AB1201',day:'Monday',startTime:'09:30',endTime:'11:30',reminder:0}],appMeta:{dataVersion:31,installation:'legacy'},academic:{profile:{intakeYear:'2026',studyYear:'1',totalRequiredAu:132},onboarding:{status:'complete',completed:true}}}));
+  localStorage.setItem('ntu-planner-v1',JSON.stringify({semester:{name:'Sem 1',start:'2027-01-11',end:'2026-12-04'},items:[{id:'c',type:'class',title:'Financial Management',module:'AB1201',day:'Monday',startTime:'09:30',endTime:'11:30',reminder:0}],appMeta:{dataVersion:31,installation:'legacy'},academic:{profile:{intakeYear:'2026',studyYear:'1',totalRequiredAu:132,pathway:'single',programme:'Business and Computing',faculty:'NBS'},onboarding:{status:'complete',completed:true}}}));
   localStorage.setItem('ntu-planner-guided-tour-v1','tested');
   window.Tesseract={createWorker:async()=>({recognize:async()=>({data:{text:'AB1201 Financial Management 3 A\nSC1001 Computing 4 B+'}}),terminate:async()=>{}})};
  });
@@ -40,6 +40,18 @@ const server=http.createServer(async(req,res)=>{try{let file=path.resolve(root,'
  assert.match(await page.locator('#gpaSummary').innerText(),/4\.43/);
  assert.match(await page.locator('#completedTerms').innerText(),/Financial Management/);
  assert.equal(await page.evaluate(()=>window.getPlannerState().academic.completedTerms[0].au),7);
+ await page.locator('#academicProfileForm [name=pathway]').selectOption('double');
+ await page.locator('#academicProfileForm button[type=submit]').click();
+ await page.locator('[data-edit-results]').click();
+ await page.locator('.result-edit-row [name=degreeScope]').nth(0).selectOption('first');
+ await page.locator('.result-edit-row [name=degreeScope]').nth(1).selectOption('second');
+ await page.locator('#resultsForm button[type=submit]').click();
+ await page.waitForFunction(()=>!document.querySelector('#resultsDialog').open);
+ assert.match(await page.locator('#gpaSummary').innerText(),/Business · CGPA/i);
+ assert.match(await page.locator('#gpaSummary').innerText(),/5\.00/);
+ assert.match(await page.locator('#gpaSummary').innerText(),/4\.00/);
+ assert.equal(await page.evaluate(()=>window.getPlannerState().academic.completedTerms[0].au),7);
+
  assert.deepEqual(errors,[]);console.log('Browser: recovered timetable renders in schedule and calendar; screenshot review and GPA save passed.');
  }finally{await browser?.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

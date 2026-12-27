@@ -82,8 +82,65 @@
     const declared=record.total!==null&&record.total!==undefined&&record.total!==''&&Number.isFinite(Number(record.total))&&Number(record.total)>=0&&Number(record.total)<=60?Number(record.total):null;
     return {modules,detailed,unknown,declared,total:declared??detailed,difference:declared===null?null:declared-detailed};
   }
+  const degreeScopes=['first','second','both','neither','unassigned'];
+  const scopeOf=row=>degreeScopes.includes(row?.degreeScope)?row.degreeScope:'unassigned';
+  function degreeNames(profile={}){
+    const programme=String(profile.programme||'').trim();
+    const key=programme.toLowerCase().replace(/&/g,'and').replace(/\s+/g,' ').trim();
+    const known={
+      'business and computing':['Business','Computing (Computer Science)'],
+      'business and computer science':['Business','Computing (Computer Science)'],
+      'computer science and business':['Computing (Computer Science)','Business'],
+      'business and computer engineering':['Business','Computer Engineering'],
+      'computer engineering and business':['Computer Engineering','Business'],
+      'accountancy and business':['Accountancy','Business'],
+      'accountancy and data science and artificial intelligence':['Accountancy','Data Science & Artificial Intelligence'],
+      'computer science and economics':['Computer Science','Economics'],
+      'engineering and economics':['Engineering','Economics']
+    };
+    const names=known[key]||['Degree 1','Degree 2'];
+    return [String(profile.firstDegreeName||'').trim()||names[0],String(profile.secondDegreeName||'').trim()||names[1]];
+  }
+  const inDegree=(row,degree)=>scopeOf(row)===degree||scopeOf(row)==='both';
+  function degreeStats(rows=[],degree){
+    const included=rows.filter(row=>inDegree(row,degree)),summary=stats(included);
+    const unassigned=rows.filter(row=>scopeOf(row)==='unassigned'&&hasPoints(String(row.grade||'').toUpperCase()));
+    return {...summary,unassigned:unassigned.length,partial:unassigned.length>0};
+  }
+  const validGpa=value=>value!==null&&value!==undefined&&String(value).trim()!==''&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=5;
+  function degreeCumulative(terms,degree){
+    let gradedAu=0,weighted=0,unassigned=0,partial=false;
+    for(const term of terms){const summary=degreeStats(term.modules||[],degree);gradedAu+=summary.gradedAu;weighted+=summary.weighted;unassigned+=summary.unassigned;partial=partial||summary.partial||!term.modules?.length;}
+    const latest=[...terms].filter(t=>t.termKey).sort((a,b)=>b.termKey.localeCompare(a.termKey))[0];
+    const reported=latest?.reported?.[degree]?.cgpa;
+    return {gradedAu,weighted,gpa:gradedAu?weighted/gradedAu:null,unassigned,partial,reported:validGpa(reported)?Number(reported):null,reportedTerm:latest?.label||''};
+  }
+  // Importing the second degree's report merges common courses without double-counting earned AU.
+  // Conflicting results are retained for review rather than silently overwritten.
+  function mergeDegreeResults(existing,incoming,reportScope='unassigned'){
+    const rows=new Map(),conflicts=[];
+    for(const row of existing||[]){const key=moduleCode(row.module);if(key)rows.set(key,{...row,module:key});}
+    for(const raw of incoming||[]){
+      const module=moduleCode(raw.module);if(!module)continue;
+      const incomingScope=scopeOf(raw)==='unassigned'&&degreeScopes.includes(reportScope)?reportScope:scopeOf(raw);
+      const prior=rows.get(module),next={...raw,module,title:raw.title||'',degreeScope:incomingScope};
+      if(!prior){rows.set(module,next);continue;}
+      if(!validAu(prior.au)||!prior.grade){rows.set(module,{...next,degreeScope:scopeOf(prior)==='unassigned'?incomingScope:scopeOf(prior)});continue;}
+      if(!validAu(raw.au)||Number(prior.au)!==Number(raw.au)||String(prior.grade).toUpperCase()!==String(raw.grade).toUpperCase()){
+        conflicts.push(module);continue;
+      }
+      const oldScope=scopeOf(prior);
+      let combined=oldScope;
+      if(oldScope==='unassigned')combined=incomingScope;
+      else if(incomingScope==='unassigned'||incomingScope===oldScope)combined=oldScope;
+      else if(oldScope==='neither'||incomingScope==='neither'){conflicts.push(module);}
+      else combined='both';
+      rows.set(module,{...prior,title:prior.title||raw.title||'',degreeScope:combined});
+    }
+    return {modules:[...rows.values()],conflicts:[...new Set(conflicts)]};
+  }
   function normalizeRow(row){
-    return {module:String(row.module||'').trim().replace(/\s/g,'').toUpperCase(),title:String(row.title||'').trim(),au:Number(row.au),grade:String(row.grade||'').trim().toUpperCase()};
+    return {module:String(row.module||'').trim().replace(/\s/g,'').toUpperCase(),title:String(row.title||'').trim(),au:Number(row.au),grade:String(row.grade||'').trim().toUpperCase(),...(row.degreeScope!==undefined?{degreeScope:scopeOf(row)}:{})};
   }
   function validateRows(rows){
     const seen=new Set();
@@ -102,5 +159,5 @@
     }
     return [...rows.values()];
   }
-  return {points,grades,today,termKey,termLabel,termDates,forStart,changeTerm,rollover,validateRows,stats,cumulative,parseReport,moduleCode,validAu,registrationSummary};
+  return {points,grades,today,termKey,termLabel,termDates,forStart,changeTerm,rollover,validateRows,stats,cumulative,parseReport,moduleCode,validAu,registrationSummary,degreeScopes,scopeOf,degreeNames,degreeStats,degreeCumulative,validGpa,mergeDegreeResults};
 });

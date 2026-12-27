@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="calendar-colors.css?v=26" />
   <link rel="stylesheet" href="item-form.css?v=26" />
   <link rel="stylesheet" href="academic-platform.css?v=42" />
-  <link rel="stylesheet" href="academic-platform-overrides.css?v=47" />
+  <link rel="stylesheet" href="academic-platform-overrides.css?v=48" />
   <link rel="stylesheet" href="app-tour.css?v=34" />
   <title>NTU Semester Planner</title>
 </head>
@@ -106,7 +106,7 @@
             <div class="form-row"><label>Preferred name<input name="preferredName" maxlength="80" placeholder="How should we address you?" /></label><label>Matriculation year<select name="intakeYear"><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option></select></label></div>
             <div class="form-row"><label>Faculty<select name="faculty"><option value="NBS">Nanyang Business School</option><option value="CCDS">College of Computing and Data Science</option><option value="COE">College of Engineering</option><option value="COS">College of Science</option><option value="CASS">College of Humanities, Arts and Social Sciences</option><option value="NIE">National Institute of Education</option><option value="LKC">LKCMedicine</option><option value="OTHER">Other / not listed</option></select></label><label>Programme<input name="programme" list="programmeOptions" maxlength="160" placeholder="e.g. Business and Computing" /></label></div>
             <div class="form-row"><label>Pathway<select name="pathway"><option value="single">Single degree</option><option value="double">Double degree</option><option value="second-major">Second major</option><option value="minor">Minor</option><option value="custom">Other combination</option></select></label><label>Major, minor or specialisation<input name="additionalPathway" maxlength="120" placeholder="Optional" /></label></div>
-            <div id="profileAuRecommendation" class="au-recommendation" aria-live="polite"></div><div class="form-row"><label>Total degree requirement (AU)<input name="totalRequiredAu" type="number" min="1" max="300" value="132" required /></label><label>Current study year<select name="studyYear"><option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option><option value="5">Year 5+</option></select></label></div>
+            <div id="doubleDegreeNames" class="form-row" hidden><label>First degree name<input name="firstDegreeName" maxlength="100" placeholder="Degree 1"></label><label>Second degree name<input name="secondDegreeName" maxlength="100" placeholder="Degree 2"></label></div><div id="profileAuRecommendation" class="au-recommendation" aria-live="polite"></div><div class="form-row"><label>Total degree requirement (AU)<input name="totalRequiredAu" type="number" min="1" max="300" value="132" required /></label><label>Current study year<select name="studyYear"><option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option><option value="5">Year 5+</option></select></label></div>
             <button class="primary" type="submit">Save academic profile</button><p class="fine-print">This is a planning aid. NTU Degree Audit remains the official graduation record.</p>
           </form>
           <section class="panel form-panel">
@@ -224,11 +224,13 @@
   <dialog id="moduleDialog" class="academic-dialog"><div id="moduleDialogContent"></div></dialog>
   <dialog id="resultsDialog" class="academic-dialog results-dialog"><form id="resultsForm" class="form-panel"><div class="dialog-head"><div><p class="kicker">ACADEMIC RESULTS</p><h2>Import semester results</h2></div><button id="closeResults" class="close" type="button" aria-label="Close results import">×</button></div>
   <label>Semester<select id="resultsTerm" required></select></label>
+  <div id="degreeReportOptions" hidden><label>Which degree does this screenshot report belong to?<select id="resultsReportDegree"><option value="unassigned">Mixed report / not sure — assign individually</option><option value="first">First degree only</option><option value="second">Second degree only</option><option value="both">Courses explicitly count for both degrees</option></select></label><p class="fine-print">For separate degree reports, choose the matching degree, read the first report, then choose the other degree and read its report. Overlapping courses are merged, not counted twice in total earned AUs. Always verify the GPA allocation.</p></div>
   <label>Results screenshots (up to 3)<input id="resultsPhotos" type="file" accept="image/*" multiple /></label>
   <p class="fine-print">Crop out your name and matriculation number. The on-device reader processes images locally; the optional AI reader sends the cropped screenshots to OpenAI and uses your existing scan allowance. Only reviewed course data is saved and synced.</p>
   <div class="results-actions"><button id="readResults" type="button" class="secondary">Read on device</button><button id="readResultsAI" type="button" class="secondary">Read with AI</button></div>
   <p id="resultsStatus" class="fine-print" role="status">Upload your report or enter results manually.</p>
   <div id="resultRows" class="result-rows"></div><button id="addResultRow" class="secondary" type="button">＋ Add module</button>
+  <details id="reportedDegreeGpas" hidden><summary>Official GPA figures from the results report (optional)</summary><p class="fine-print">Enter the printed values if available. They are shown separately from the course-based calculations; this is useful when course allocation is incomplete.</p><div id="reportedDegreeGpaInputs" class="reported-degree-grid"></div></details>
   <label>Replace existing AU-only record (optional)<select id="resultsReplace"><option value="">Do not replace</option></select></label>
   <p id="resultsPreview" class="fine-print"></p><div class="dialog-actions"><span></span><button class="primary" type="submit">Save reviewed results</button></div></form></dialog>
   <dialog id="examDialog" class="academic-dialog"><form id="examForm" class="form-panel"><div class="dialog-head"><div><p class="kicker">PERSONAL ASSESSMENT</p><h2>Add exam or test</h2></div><button class="close" type="button" data-close-exam aria-label="Close">×</button></div><label>Title<input name="title" required maxlength="140" placeholder="e.g. Midterm quiz" /></label><label>Module code<input name="module" maxlength="20" placeholder="e.g. AB1501" /></label><div class="form-row"><label>Date<input name="date" type="date" required /></label><label>Start time<input name="startTime" type="time" /></label></div><div class="form-row"><label>End time<input name="endTime" type="time" /></label><label>Venue<input name="venue" maxlength="120" /></label></div><div class="dialog-actions"><span></span><button class="secondary" type="button" data-close-exam>Cancel</button><button class="primary" type="submit">Save assessment</button></div></form></dialog>
@@ -275,13 +277,13 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="venue-data.js?v=42" defer></script>
   <script src="venue-guide.js?v=42" defer></script>
-  <script src="academic-records.js?v=47" defer></script>
-  <script src="app.js?v=47" defer></script>
+  <script src="academic-records.js?v=48" defer></script>
+  <script src="app.js?v=48" defer></script>
   <script src="app-tour.js?v=42" defer></script>
   <script src="planner-preferences.js?v=45" defer></script>
   <script src="planner-engine.js?v=45" defer></script>
   <script src="planner-assistant.js?v=45" defer></script>
-  <script src="academic-platform.js?v=47" defer></script>
+  <script src="academic-platform.js?v=48" defer></script>
 </body>
 </html>
 

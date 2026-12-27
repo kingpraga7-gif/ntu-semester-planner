@@ -213,3 +213,12 @@ Tests: `node --test tests/*test.cjs`. Browser integration: `node tests/academic-
 ### Registered AU reconciliation (release 47)
 
 Degree Progress → Registered modules & AUs shows each distinct scheduled module, its AU value and the source. Missing catalogue entries remain visible as unknown rather than silently disappearing. Confirm individual modules (including manually registered modules without class sessions) using the course code and AU. Alternatively, enter the official registration total (for example, 22 AU) to display the correct semester load immediately; the module breakdown and difference remain visible. Both manual records and the confirmed total are scoped to the active semester. The premium registration screenshot reader now extracts printed course AU values and the review screen permits correction; the local reader allows manual AU entry. No database migration is required.
+
+
+### Double-degree results (release 48)
+
+Select Double degree in Degree Progress → Academic Profile. Business and Computing receives separate default names; any other double-degree combination can set both degree names. In semester results, allocate each course to Degree 1, Degree 2, both degrees, neither CGPA, or leave it unassigned until confirmed. Existing results are preserved, but old unassigned letter grades are excluded from both degree averages and the calculations are marked partial until reviewed. Each degree's GPA/CGPA is weighted by that degree's graded AUs; a shared course contributes to both calculations but its earned AUs are counted once in overall degree progress. Second majors and minors remain single-degree GPA views.
+
+For separate degree reports from the same semester, select the report's degree and read each screenshot batch into the existing semester review. Matching courses merge, with shared memberships combined; mismatched grades/AUs are flagged without replacing existing results. The optional official figures section accepts the semester GPA and cumulative GPA printed on each degree report (the AI reader proposes unambiguous printed values when a degree-specific report is selected). These are labelled as reported; calculated values remain visible, and an older reported CGPA is not presented as current after a later term is recorded. Verify allocation against the official NTU audit; the app does not infer degree membership from course prefixes.
+
+Automated tests: `node --test tests/*test.cjs`. No database schema change required.

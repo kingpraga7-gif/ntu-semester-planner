@@ -11,8 +11,8 @@ const sample={semester:{name:'AY 2026/27 · Sem 1',start:'2026-08-10',end:'2026-
  {id:'a2',type:'assignment',title:'Case Analysis',module:'AB1201',date:'2026-08-21',endTime:'17:00',reminder:1440},
  {id:'s1',type:'study',title:'Review lecture notes',module:'SC1003',date:'2026-08-11',startTime:'17:00',endTime:'18:30',location:'Lee Wee Nam Library',reminder:10}
 ]};
-const DATA_VERSION=32;
-const PRE_UPDATE_BACKUP_KEY='ntu-planner-backup-before-v32';
+const DATA_VERSION=33;
+const PRE_UPDATE_BACKUP_KEY='ntu-planner-backup-before-v33';
 // The publishable client key is safe to use in a browser. Production still reads it from /api/sync-config.
 const LOCAL_PREVIEW_SYNC_CONFIG=Object.freeze({url:'https://lsbzjsyvoysrggiwwfiw.supabase.co',key:'sb_publishable_Nu_lnPeVILLQq7yw7pIhVA_3gvKZ5Rr'});
 const isLocalPreview=()=>['localhost','127.0.0.1'].includes(location.hostname);
@@ -502,5 +502,5 @@ $('#exportCalendar').onclick=exportGoogleCalendar;
 $('#exportData').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='ntu-planner-backup.json';a.click();URL.revokeObjectURL(a.href)};
 $('#importData').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!data.semester||!Array.isArray(data.items))throw Error();localStorage.setItem(`ntu-planner-before-import-${Date.now()}`,JSON.stringify(state));state=storage.migrate(data,{existing:true,backup:false});storage.save(state);render();toast('Planner data imported safely')}catch{toast('That backup file is not valid')}};
 $('#photoImportButton').onclick=openPhotoImport;$('#closePhotoImport').onclick=$('#cancelPhotoImport').onclick=closePhotoImport;$('#photoImportDialog').addEventListener('click',e=>{if(e.target===$('#photoImportDialog'))closePhotoImport()});$('#timetablePhoto').onchange=e=>chooseTimetablePhotos(e.target.files);$('#changePhoto').onclick=()=>$('#timetablePhoto').click();$('#photoPreviews').onclick=e=>{const remove=e.target.closest('.remove-photo');if(!remove)return;selectedTimetablePhotos.splice(+remove.dataset.photoIndex,1);renderPhotoSelection()};$('#analysePhoto').onclick=analyseTimetablePhoto;$('#addExtractedClass').onclick=()=>{const item={id:uid(),module:'',title:'',day:'Monday',startTime:'',endTime:'',location:'',reminder:30};extractedTimetableClasses.push(item);$('#extractedClasses').insertAdjacentHTML('beforeend',extractedRow(item))};$('#extractedClasses').onclick=e=>{const button=e.target.closest('.remove-extracted');if(!button)return;const row=button.closest('.ocr-class-row');extractedTimetableClasses=extractedTimetableClasses.filter(i=>i.id!==row.dataset.importId);row.remove();if(!$('#extractedClasses').children.length)renderExtracted()};$('#replaceClasses').onclick=replaceClassesFromPhoto;
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=47').catch(()=>{});render();notificationEngine.start();setInterval(()=>{if(AcademicRecords.rollover(state)){focusTerm();storage.save(state);render()}},60000);openNotificationDestination();syncEngine.initPromise=syncEngine.init();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=48').catch(()=>{});render();notificationEngine.start();setInterval(()=>{if(AcademicRecords.rollover(state)){focusTerm();storage.save(state);render()}},60000);openNotificationDestination();syncEngine.initPromise=syncEngine.init();
 
