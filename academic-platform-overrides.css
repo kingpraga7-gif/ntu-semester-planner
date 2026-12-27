@@ -352,3 +352,18 @@
 .result-edit-row input,.result-edit-row select{min-width:0;width:100%}
 .results-actions{display:flex;flex-wrap:wrap;gap:.55rem}
 @media(max-width:600px){.gpa-summary{grid-template-columns:1fr}.result-edit-row{grid-template-columns:1fr 1fr}.result-edit-row label:nth-child(2){grid-column:1/-1;grid-row:2}.result-edit-row .remove-result{justify-self:start}}
+
+.registered-au-panel{margin-bottom:1rem}
+.registered-total{font-size:1.4rem;color:#174d3a;white-space:nowrap}
+.registered-module-form{display:grid;grid-template-columns:minmax(110px,1fr) minmax(120px,2fr) 88px auto;gap:.65rem;align-items:end}
+.registered-module-form label,.registered-total-form label{margin:0}
+.registered-table td:last-child{white-space:nowrap}
+.registered-table td small{font-size:.76rem}
+.registered-total-form{display:flex;align-items:end;gap:.65rem;flex-wrap:wrap}
+.registered-au-panel details{border-top:1px solid #e2e8e4;padding-top:.8rem}
+.registered-au-panel summary{cursor:pointer;font-weight:700}
+@media(max-width:650px){.registered-module-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.registered-module-form label:nth-child(2){grid-row:2;grid-column:1/-1}.registered-module-form button{grid-column:1/-1}.registered-table td:last-child{white-space:normal}}
+
+/* Optional AU remains visible without widening the registration review grid. */
+.ocr-class-row .import-au-field{grid-column:1;grid-row:auto}
+.ocr-class-row .remove-extracted{grid-column:-2/-1}

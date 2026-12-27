@@ -64,12 +64,34 @@
   function save(){bridge.save()}
   function notify(message){const toast=$('#toast');if(!toast)return;toast.textContent=message;toast.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>toast.classList.remove('show'),2600)}
   function totalCompleted(){return academic().completedTerms.reduce((sum,term)=>sum+(Number(term.au)||0),0)}
-  function currentAu(){
-    if(academic().completedTerms.some(t=>t.termKey===R.termKey(bridge.getState().semester.start)&&t.modules?.length))return 0;
-    const classes=bridge.getState().items.filter(item=>item.type==='class'),seen=new Set();let total=0;
-    for(const item of classes){const code=String(item.module||'').toUpperCase();if(!code||seen.has(code))continue;seen.add(code);
-      const source=catalogues.get(item.catalogueId||activeCatalogueId)||catalogues.get(LEGACY_CATALOGUE);total+=Number(source?.modules.find(module=>module.code===code)?.au)||0;
-    }return total;
+  function currentTermKey(){return R.termKey(bridge.getState().semester.start)}
+  function registrationRecord(create=false){
+    const area=academic(),key=currentTermKey();
+    if(create){area.registrations??={};area.registrations[key]??={modules:[],total:null};}
+    return area.registrations?.[key]||{modules:[],total:null};
+  }
+  function currentRegistration(){
+    const matching=catalogueManifest.catalogues.filter(entry=>entry.academicYearStart+'-s'+entry.semester===currentTermKey());
+    // Never fall back to an old semester's course weight. Search all current-term datasets.
+    const preferred=academic().catalogueId||activeCatalogueId;
+    matching.sort((a,b)=>Number(b.id===preferred)-Number(a.id===preferred));
+    const lookup=code=>{for(const entry of matching){const found=catalogues.get(entry.id)?.modules.find(m=>m.code===code);if(found&&R.validAu(found.au))return found}return null};
+    return R.registrationSummary(bridge.getState().items,registrationRecord(),lookup);
+  }
+  function registrationCompleted(){return academic().completedTerms.some(t=>t.termKey===currentTermKey()&&t.modules?.length)}
+  function renderRegistration(summary){
+    const panel=$('#registeredAuPanel'),record=registrationRecord(),closed=registrationCompleted();
+    if(!panel)return;$('#registrationTerm').textContent=bridge.getState().semester.name;
+    $('#registeredAuTotal').textContent=(closed?0:summary.total)+' AU';
+    $('#registeredAuTotalInput').value=record.total??'';
+    const details=summary.unknown?` · ${summary.unknown} module(s) need AU values`:'';
+    const diff=summary.declared===null?'':summary.difference===0?' · matches confirmed total':summary.difference>0?` · ${summary.difference} AU not yet allocated to modules`:` · module breakdown exceeds confirmed total by ${-summary.difference} AU`;
+    $('#registeredAuStatus').textContent=closed?'Results already recorded for this semester; these AUs are not counted twice.':`${summary.detailed} AU accounted for by module${details}${diff}.`;
+    $('#registeredModuleRows').innerHTML=summary.modules.map(m=>{
+      const labels={confirmed:'Your confirmed AU',registration:'Registration screenshot',catalogue:'Current catalogue',conflict:'Conflicting imported AU — review',unknown:'No AU found — enter from registration'};
+      const manual=record.modules?.find(entry=>R.moduleCode(entry.module)===m.module);
+      return `<tr><td><b>${safe(m.module)}</b><small>${safe(m.title)}${!m.scheduled?' · No class schedule':''}</small></td><td><strong>${m.au===null?'Missing':m.au}</strong><small>${safe(labels[m.source])}</small></td><td><button type="button" class="secondary" data-edit-registered="${safe(m.module)}">${m.au===null?'Set AU':'Edit'}</button>${manual?` <button type="button" class="text-button" data-remove-registered="${safe(m.module)}">${m.scheduled?'Reset':'Remove'}</button>`:''}</td></tr>`;
+    }).join('')||'<tr><td colspan="3">No registered modules yet. Import a timetable or add a module below.</td></tr>';
   }
   function moduleByCode(code){return catalogue.modules.find(module=>module.code===code)}
   function codePrefix(code){return String(code).match(/^[A-Z]+/)?.[0]||''}
@@ -100,8 +122,9 @@
   function renderProgrammeOptions(){const list=$('#programmeOptions');if(list)list.innerHTML=[...new Set(auCatalogue.requirements.map(item=>item.programme))].sort().map(name=>`<option value="${safe(name)}"></option>`).join('')}
   function auProfileMetadata(form){const suggestion=findAuSuggestion(formAcademicProfile(form)),total=Number(form.elements.totalRequiredAu.value);return{totalRequiredAu:total,totalAuOverridden:!suggestion||total!==Number(suggestion.totalAu),totalAuSource:suggestion&&total===Number(suggestion.totalAu)?{id:suggestion.id,url:suggestion.sourceUrl,checkedAt:new Date().toISOString()}:null}}
   function renderDegree(){
-    const profile=academic().profile,total=Number(profile.totalRequiredAu)||0,completed=totalCompleted(),taking=currentAu(),remaining=Math.max(0,total-completed-taking),percent=total?Math.min(100,Math.round(completed/total*100)):0;
-    $('#degreeSummary').innerHTML=`<article class="degree-stat hero"><small>DEGREE COMPLETION</small><strong>${percent}%</strong><div class="au-progress"><i style="width:${percent}%"></i></div><span>${safe(profile.programme||'Add your programme')}</span></article><article class="degree-stat"><small>COMPLETED</small><strong>${completed} AU</strong><span>Student-confirmed passes</span></article><article class="degree-stat"><small>IN PROGRESS</small><strong>${taking} AU</strong><span>Based on matched current classes</span></article><article class="degree-stat"><small>ESTIMATED LEFT</small><strong>${remaining} AU</strong><span>Verify by requirement category</span></article>`;
+    const profile=academic().profile,total=Number(profile.totalRequiredAu)||0,completed=totalCompleted(),registration=currentRegistration(),taking=registrationCompleted()?0:registration.total,remaining=Math.max(0,total-completed-taking),percent=total?Math.min(100,Math.round(completed/total*100)):0;
+    $('#degreeSummary').innerHTML=`<article class="degree-stat hero"><small>DEGREE COMPLETION</small><strong>${percent}%</strong><div class="au-progress"><i style="width:${percent}%"></i></div><span>${safe(profile.programme||'Add your programme')}</span></article><article class="degree-stat"><small>COMPLETED</small><strong>${completed} AU</strong><span>Student-confirmed passes</span></article><article class="degree-stat"><small>IN PROGRESS</small><strong>${taking} AU</strong><span>${registrationCompleted()?'Results recorded':registration.declared!==null?'Confirmed registration total':registration.unknown?'Incomplete · review missing AUs':'From registered module AUs'}</span></article><article class="degree-stat"><small>ESTIMATED LEFT</small><strong>${remaining} AU</strong><span>Verify by requirement category</span></article>`;
+    renderRegistration(registration);
     const form=$('#academicProfileForm');
     Object.entries(profile).forEach(([name,value])=>{if(form?.elements[name])form.elements[name].value=value??''});
     if(form){form.dataset.auManual=profile.totalAuOverridden?'true':'false';renderAuRecommendation(form,'profileAuRecommendation')}
@@ -132,7 +155,7 @@
     $('#catalogueStatus').textContent=catalogueError||`${catalogueLabel()}. ${stale?'This snapshot is over 14 days old; check NTU for changes. ':`Loaded from ${catalogue.meta.source||'the published source'}. `}${catalogue.meta.notices?.length?catalogue.meta.notices.join(' · ')+'. ':''}${missing.length?`${missing.join(', ')} are no longer listed in this catalogue; saved selections have been kept.`:''}`;
     $('#plannerCatalogueStatus').textContent=`Planning with ${catalogueLabel()}. ${catalogueMatchesSemester()?'Semester dates match this catalogue.':'Update your semester dates in Settings before applying a timetable from this term.'}`;
     const results=visibleModules(),selected=new Set(semesterSelection()),shown=results.slice(0,moduleLimit);
-    $('#moduleResults').innerHTML=shown.map(module=>`<article class="module-card" data-module-card="${safe(module.code)}"><div class="module-card-head"><span class="module-code">${safe(module.code)}</span><span class="module-au">${module.au??'—'} AU</span></div><h3>${safe(module.title)}</h3><p>${safe(module.prerequisites?`Prerequisite: ${module.prerequisites}`:(module.notes?.[0]||'Published class schedule available.'))}</p><div class="module-meta"><span>${module.indexes.length} index${module.indexes.length===1?'':'es'}</span><span>${isRelevant(module)?'Suggested for profile':'Explore option'}</span></div><footer><button class="details-button" type="button" data-module-detail="${safe(module.code)}">View details</button><button class="shortlist-button ${selected.has(module.code)?'selected':''}" type="button" data-semester-module="${safe(module.code)}">${selected.has(module.code)?'✓ In semester':'＋ Add to semester'}</button></footer></article>`).join('')||'<div class="empty panel">No modules match this view.</div>';
+    $('#moduleResults').innerHTML=shown.map(module=>`<article class="module-card" data-module-card="${safe(module.code)}"><div class="module-card-head"><span class="module-code">${safe(module.code)}</span><span class="module-au">${module.au??'—'} AU</span></div><h3>${safe(module.title)}</h3><p>${safe(module.prerequisites?`Prerequisite: ${module.prerequisites}`:(module.notes?.[0]||'Published class schedule available.'))}</p><div class="module-meta"><span>${module.indexes.length} index${module.indexes.length===1?'':'es'}</span><span>${isRelevant(module)?'Suggested for profile':'Explore option'}</span></div><footer><button class="details-button" type="button" data-module-detail="${safe(module.code)}">View details</button><button class="shortlist-button ${selected.has(module.code)?'selected':''}" type="button" data-semester-module="${safe(module.code)}">${selected.has(module.code)?'✓ In semester':'＋ Add to semester'}</button></footer></article>`).join('')||'<div class="empty panel">No modules match this view. <button type="button" class="secondary" data-go="degree" id="addMissingRegistration">Record a missing registered module</button></div>';
     $('#moduleResultCount').textContent=`Showing ${shown.length} of ${results.length} matching modules`;
     $('#showMoreModules').hidden=shown.length>=results.length;
     renderPlannerModuleOptions();
@@ -391,6 +414,25 @@
       $('#resultsDialog').close();save();notify('Semester results saved; GPA and CGPA updated');
     }catch(error){$('#resultsStatus').textContent=error.message;}
   };
+  $('#registeredAuTotalForm').onsubmit=event=>{
+    event.preventDefault();const raw=$('#registeredAuTotalInput').value;
+    if(raw!==''&&(!Number.isFinite(Number(raw))||Number(raw)<0||Number(raw)>60))return notify('Enter a valid registration total (0–60 AU)');
+    registrationRecord(true).total=raw===''?null:Number(raw);save();notify(raw===''?'Using calculated module total':'Confirmed semester AU total saved');
+  };
+  $('#clearRegisteredTotal').onclick=()=>{registrationRecord(true).total=null;save();notify('Using calculated module total')};
+  $('#registeredModuleForm').onsubmit=event=>{
+    event.preventDefault();const form=event.currentTarget,data=Object.fromEntries(new FormData(form)),module=R.moduleCode(data.module);
+    if(!/^[A-Z]{2,5}\d{3,5}[A-Z]?$/.test(module)||!R.validAu(data.au))return notify('Enter a module code and valid AU value');
+    const record=registrationRecord(true),existing=currentRegistration().modules.find(row=>row.module===module);
+    record.modules=(record.modules||[]).filter(row=>R.moduleCode(row.module)!==module);
+    record.modules.push({module,title:data.title.trim()||existing?.title||'',au:Number(data.au)});
+    form.reset();save();notify(module+' AU saved');
+  };
+  $('#registeredModuleRows').addEventListener('click',event=>{
+    const edit=event.target.closest('[data-edit-registered]'),remove=event.target.closest('[data-remove-registered]');
+    if(edit){const row=currentRegistration().modules.find(m=>m.module===edit.dataset.editRegistered),form=$('#registeredModuleForm');if(!row)return;form.elements.module.value=row.module;form.elements.title.value=row.title===row.module?'':row.title;form.elements.au.value=row.au??'';form.elements.au.focus();form.scrollIntoView({block:'nearest'});}
+    if(remove){const record=registrationRecord(true);record.modules=(record.modules||[]).filter(m=>R.moduleCode(m.module)!==remove.dataset.removeRegistered);save();notify('Module AU override removed')}
+  });
   $('#academicProfileForm').addEventListener('submit',event=>{event.preventDefault();academic().profile={...academic().profile,...Object.fromEntries(new FormData(event.currentTarget)),...auProfileMetadata(event.currentTarget)};academic().onboarding={status:'complete',completed:true,completedAt:new Date().toISOString()};save();notify('Academic profile saved')});
   $('#completedTermForm').addEventListener('submit',event=>{event.preventDefault();const values=Object.fromEntries(new FormData(event.currentTarget));academic().completedTerms.push({id:crypto.randomUUID(),label:values.label.trim(),au:Number(values.au)});event.currentTarget.reset();save();notify('Completed semester added')});
   $('#moduleSearch').addEventListener('input',()=>{moduleLimit=90;renderModules()});
@@ -401,6 +443,7 @@
   $('#aiCreditGrantForm').addEventListener('submit',grantAiCredits);
 
   document.addEventListener('click',event=>{
+    if(event.target.closest('#addMissingRegistration')){const form=$('#registeredModuleForm'),code=R.moduleCode($('#moduleSearch').value);if(/^[A-Z]{2,5}\d{3,5}[A-Z]?$/.test(code))form.elements.module.value=code;form.elements.au.focus();form.scrollIntoView({block:'center'});return}
     const creditAccount=event.target.closest('[data-credit-account]');if(creditAccount){const form=$('#aiCreditGrantForm'),input=form?.elements.accountLabel;if(input){input.value=creditAccount.dataset.creditAccount;input.focus();form.scrollIntoView({behavior:'smooth',block:'center'});$('#aiCreditGrantStatus').textContent=creditAccount.dataset.creditAccount+' selected. Choose the number of extra scans.'}return}
     const applyAu=event.target.closest('[data-apply-au]');if(applyAu){const form=$('#'+applyAu.dataset.auForm),suggestion=auCatalogue.requirements.find(item=>item.id===applyAu.dataset.applyAu);if(form&&suggestion){form.elements.totalRequiredAu.value=suggestion.totalAu;form.dataset.auManual='false';renderAuRecommendation(form,form.id==='onboardingForm'?'onboardingAuRecommendation':'profileAuRecommendation')}return}
     const scope=event.target.closest('[data-module-scope]');if(scope){moduleLimit=90;moduleScope=scope.dataset.moduleScope;$$('[data-module-scope]').forEach(button=>button.classList.toggle('active',button===scope));renderModules();return}

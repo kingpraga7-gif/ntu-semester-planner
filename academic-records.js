@@ -52,6 +52,36 @@
   }
   const hasPoints=g=>Object.hasOwn(points,g);
   const passed=g=>(hasPoints(g)&&points[g]>0)||['S','P','PASS'].includes(g);
+  const moduleCode=value=>String(value||'').trim().replace(/\s/g,'').toUpperCase();
+  const validAu=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=30;
+  // Per-semester registration records are independent of the changing catalogue.
+  // A module is counted once even when it has lecture, tutorial and lab sessions.
+  function registrationSummary(classes,record={},lookup=()=>null){
+    const rows=new Map();
+    for(const item of classes||[]){
+      if(item.type!=='class')continue;
+      const code=moduleCode(item.module);if(!code)continue;
+      if(!rows.has(code))rows.set(code,{module:code,title:String(item.title||code).split(' · ')[0],scheduled:true,imported:new Set()});
+      if(validAu(item.au))rows.get(code).imported.add(Number(item.au));
+    }
+    for(const entry of record.modules||[]){
+      const code=moduleCode(entry.module);if(!code)continue;
+      const row=rows.get(code)||{module:code,title:'',scheduled:false,imported:new Set()};
+      if(entry.title)row.title=entry.title;
+      if(validAu(entry.au))row.manual=Number(entry.au);
+      rows.set(code,row);
+    }
+    const modules=[...rows.values()].map(row=>{
+      const catalog=lookup(row.module),catalogAu=validAu(catalog?.au)?Number(catalog.au):null;
+      const conflict=row.imported.size>1;
+      const au=row.manual??(row.imported.size===1?[...row.imported][0]:conflict?null:catalogAu);
+      const source=row.manual!=null?'confirmed':row.imported.size===1?'registration':conflict?'conflict':catalogAu!=null?'catalogue':'unknown';
+      return {module:row.module,title:row.title||catalog?.title||row.module,scheduled:row.scheduled,au,source};
+    }).sort((a,b)=>a.module.localeCompare(b.module));
+    const detailed=modules.reduce((sum,module)=>sum+(module.au??0),0),unknown=modules.filter(m=>m.au===null).length;
+    const declared=record.total!==null&&record.total!==undefined&&record.total!==''&&Number.isFinite(Number(record.total))&&Number(record.total)>=0&&Number(record.total)<=60?Number(record.total):null;
+    return {modules,detailed,unknown,declared,total:declared??detailed,difference:declared===null?null:declared-detailed};
+  }
   function normalizeRow(row){
     return {module:String(row.module||'').trim().replace(/\s/g,'').toUpperCase(),title:String(row.title||'').trim(),au:Number(row.au),grade:String(row.grade||'').trim().toUpperCase()};
   }
@@ -72,5 +102,5 @@
     }
     return [...rows.values()];
   }
-  return {points,grades,today,termKey,termLabel,termDates,forStart,changeTerm,rollover,validateRows,stats,cumulative,parseReport};
+  return {points,grades,today,termKey,termLabel,termDates,forStart,changeTerm,rollover,validateRows,stats,cumulative,parseReport,moduleCode,validAu,registrationSummary};
 });

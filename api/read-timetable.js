@@ -32,13 +32,14 @@ const timetableSchema = {
         type: 'object',
         additionalProperties: false,
         required: [
-          'module', 'courseTitle', 'sessionType', 'day', 'startTime',
+          'module', 'courseTitle', 'au', 'sessionType', 'day', 'startTime',
           'endTime', 'location', 'weeks', 'weekRulePrinted',
           'sourcePhoto', 'confidence', 'notes'
         ],
         properties: {
           module: { type: 'string' },
           courseTitle: { type: 'string' },
+          au: { type: ['number','null'] },
           sessionType: { type: 'string' },
           day: {
             type: 'string',
@@ -78,7 +79,7 @@ Accuracy rules:
 5. Read teaching weeks only from that row's Remark column. Expand ranges exactly: Wk2-6,8-12 becomes [2,3,4,5,6,8,9,10,11,12]. A printed Wk1-13 means weeks 1 through 13. If no Wk/Week rule is printed for a row, set weekRulePrinted=false and weeks=[]; never copy a neighbouring row's rule.
 6. Preserve Course as module and Title as courseTitle. sessionType combines Class Type and Group, such as "Tutorial 9", "Seminar 5", "Lab FDDC", or "Lecture / Studio LE1".
 7. Deduplicate exact overlapping copies across photos by module, class type/group, day, time, venue, and weeks. Keep different sessions of the same module.
-8. Do not invent, omit, or merge session rows. Ignore AU, status, index number, and other administrative columns. sourcePhoto is the 1-based clearest source. notes briefly describes uncertainty; otherwise use an empty string. Add a warning when rowCount and the number of returned classes differ.`;
+8. Do not invent, omit, or merge session rows. Read the AU column for the course and inherit its exact credit value on continuation rows for that course, including across photos. Never infer AU from class duration or course code; use null if absent or illegible. Ignore status, index number, and other administrative columns. sourcePhoto is the 1-based clearest source. notes briefly describes uncertainty; otherwise use an empty string. Add a warning when rowCount and the number of returned classes differ.`;
 
 module.exports = async function readTimetable(request, response) {
   if (request.method !== 'POST') return send(response, 405, { code: 'METHOD_NOT_ALLOWED', error: 'Use POST' });
