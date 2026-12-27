@@ -198,3 +198,13 @@ For dated items such as assignments, to-do tasks, study blocks and personal even
 ## NTU Omnibus limitation
 
 No undocumented Omnibus deep link is invented here. The navigation button uses Google Maps directions with the class location as its destination. If NTU publishes a supported Omnibus URL scheme or universal-link format, configure it in `getNavigationUrl()` in `app.js`; the app is prepared to prefer that URL and retain the map fallback.
+
+
+
+### Semester lifecycle and results (release 46)
+
+The active semester advances after its configured end date. The AY2026/27 Semester 2 dates are Week 1 Monday 11 January 2027, recess 1–5 March, last teaching Friday 16 April. Later generated dates are provisional and can be edited in Settings; use the published NTU academic calendar to verify them. Classes from expired terms are archived in `academic.timetableHistory`, while dated tasks and assessments stay intact. If an old import accidentally used the expired semester's dates, Settings offers an explicit copy of the archived timetable when the active timetable is empty. Imports with a new Week 1 date update the complete date range.
+
+Degree progress → Import results screenshot supports one semester per batch (1–3 screenshots), on-device OCR and the optional existing authenticated, quota-limited AI reader. Crop identifiers. Review the selected semester, all codes, AUs and grades before saving; add missed rows manually. Reviewed modules replace an existing results record for the same semester. If you recorded AU totals previously, choose the matching legacy record to replace. Letter grades use weighted NTU 5-point GPA; pass/fail and other non-letter entries are excluded from GPA, while earned AUs count confirmed passes. CGPA is marked partial when AU-only records remain. Official NTU results remain authoritative.
+
+Tests: `node --test tests/*test.cjs`. Browser integration: `node tests/academic-records-browser.cjs` (requires Playwright Chromium; optionally set BROWSER_EXECUTABLE). The screenshot reader API shares the existing AI quota and environment variables; no database migration is necessary.

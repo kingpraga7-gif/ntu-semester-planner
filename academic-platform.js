@@ -1,5 +1,5 @@
 (()=>{
-  const bridge=window.plannerBridge;
+  const bridge=window.plannerBridge,R=window.AcademicRecords;
   if(!bridge)return;
   const $=selector=>document.querySelector(selector),$$=selector=>[...document.querySelectorAll(selector)];
   const safe=value=>String(value??'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
@@ -41,7 +41,7 @@
       await Promise.all(catalogueManifest.catalogues.map(async entry=>{
         try{const result=await fetch(entry.path,{cache:'no-store'});if(!result.ok)throw Error('Source unavailable');catalogues.set(entry.id,validateCatalogue(await result.json(),entry))}catch(error){console.warn(entry.id,error.message)}
       }));
-      const requested=academic().catalogueId||catalogueManifest.defaultCatalogue;
+      const requested=academic().catalogueId||catalogueManifest.catalogues.find(entry=>entry.academicYearStart+'-s'+entry.semester===R.termKey(bridge.getState().semester.start))?.id||catalogueManifest.defaultCatalogue;
       selectCatalogue(catalogueManifest.catalogues.some(entry=>entry.id===requested)?requested:catalogueManifest.defaultCatalogue,false);
     }catch(error){catalogueError='Module catalogues could not load. Reconnect and reload the page; your planner is kept.';render();notify(catalogueError)}
   }
@@ -65,9 +65,10 @@
   function notify(message){const toast=$('#toast');if(!toast)return;toast.textContent=message;toast.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>toast.classList.remove('show'),2600)}
   function totalCompleted(){return academic().completedTerms.reduce((sum,term)=>sum+(Number(term.au)||0),0)}
   function currentAu(){
+    if(academic().completedTerms.some(t=>t.termKey===R.termKey(bridge.getState().semester.start)&&t.modules?.length))return 0;
     const classes=bridge.getState().items.filter(item=>item.type==='class'),seen=new Set();let total=0;
     for(const item of classes){const code=String(item.module||'').toUpperCase();if(!code||seen.has(code))continue;seen.add(code);
-      const source=catalogues.get(item.catalogueId||LEGACY_CATALOGUE);total+=Number(source?.modules.find(module=>module.code===code)?.au)||0;
+      const source=catalogues.get(item.catalogueId||activeCatalogueId)||catalogues.get(LEGACY_CATALOGUE);total+=Number(source?.modules.find(module=>module.code===code)?.au)||0;
     }return total;
   }
   function moduleByCode(code){return catalogue.modules.find(module=>module.code===code)}
@@ -105,7 +106,12 @@
     Object.entries(profile).forEach(([name,value])=>{if(form?.elements[name])form.elements[name].value=value??''});
     if(form){form.dataset.auManual=profile.totalAuOverridden?'true':'false';renderAuRecommendation(form,'profileAuRecommendation')}
     $('#profileStatus').textContent=bridge.isCloudReady()?'Cloud synced':'Local only';
-    $('#completedTerms').innerHTML=academic().completedTerms.map(term=>`<div class="term-row"><div><b>${safe(term.label)}</b><small>Student-entered record</small></div><strong>${Number(term.au)||0} AU</strong><button type="button" data-remove-term="${safe(term.id)}" aria-label="Remove ${safe(term.label)}">×</button></div>`).join('')||'<div class="empty">No previous semesters recorded yet.</div>';
+    const terms=academic().completedTerms,cgpa=R.cumulative(terms),fmt=value=>value==null?'—':value.toFixed(2);
+    $('#gpaSummary').innerHTML=`<article class="degree-stat hero"><small>CUMULATIVE GPA</small><strong>${fmt(cgpa.gpa)} / 5.00</strong><span>${cgpa.partial?'Partial estimate · some semesters have AU totals only':'Calculated from reviewed letter-graded courses'}</span></article><article class="degree-stat"><small>GPA-BEARING AUs</small><strong>${cgpa.gradedAu}</strong><span>Includes failed letter-graded courses</span></article>`;
+    $('#completedTerms').innerHTML=[...terms].sort((a,b)=>(a.termKey||'').localeCompare(b.termKey||'')).map(term=>{
+      const modules=term.modules||[],stats=R.stats(modules);
+      return `<article class="result-term"><div class="term-row"><div><b>${safe(term.label)}</b><small>${modules.length?modules.length+' modules · GPA '+fmt(stats.gpa):'Student-entered AU total'}</small></div><strong>${Number(term.au)||0} AU</strong><button type="button" data-remove-term="${safe(term.id)}" aria-label="Remove ${safe(term.label)}">×</button></div>${modules.length?`<div class="result-table"><table><thead><tr><th>Module</th><th>AU</th><th>Grade</th></tr></thead><tbody>${modules.map(m=>`<tr><td><b>${safe(m.module)}</b><small>${safe(m.title)}</small></td><td>${m.au}</td><td><b>${safe(m.grade)}</b></td></tr>`).join('')}</tbody></table></div><button type="button" class="text-button" data-edit-results="${safe(term.id)}">Edit results</button>`:''}</article>`;
+    }).join('')||'<div class="empty">No previous semesters recorded yet.</div>';
   }
 
   function visibleModules(){
@@ -306,7 +312,7 @@
     const retained=area.completedTerms.filter(term=>term.id!=='onboarding-history'),recorded=retained.reduce((sum,term)=>sum+(Number(term.au)||0),0),difference=Math.max(0,completedTarget-recorded);area.completedTerms=difference?[...retained,{id:'onboarding-history',label:'Completed before app setup',au:difference}]:retained;
     area.onboarding={status:'complete',completed:true,completedAt:new Date().toISOString()};applyPlannerPreferences();save();if($('#onboardingDialog').open)$('#onboardingDialog').close();notify('Welcome—your NTU planner is ready')
   }
-  function render(){renderDegree();renderModules();renderExams();renderAdmin();renderPrivacyControls();renderOnboardingBanner()}
+  function render(){const requested=academic().catalogueId;if(requested&&requested!==activeCatalogueId&&catalogueManifest.catalogues.some(e=>e.id===requested)){selectCatalogue(requested,false);return}renderDegree();renderModules();renderExams();renderAdmin();renderPrivacyControls();renderOnboardingBanner()}
   window.renderAcademic=render;
 
   function openConsentDialog(force=false){return new Promise(resolve=>{
@@ -323,6 +329,68 @@
   window.ensureAccountConsent=()=>openConsentDialog(false);
   window.manageAccountConsent=()=>openConsentDialog(true);
 
+  let editingResultId='', resultReadToken=0;
+  function resultRow(row={}){
+    const div=document.createElement('div');div.className='result-edit-row';
+    div.innerHTML=`<label>Module<input name="module" required value="${safe(row.module)}" placeholder="AB1201" maxlength="15"></label><label>Course title<input name="title" value="${safe(row.title)}" maxlength="140"></label><label>AU<input name="au" type="number" min="0" max="30" step=".5" required value="${safe(row.au??'')}"></label><label>Grade<select name="grade" required><option value="">Select</option>${R.grades.map(g=>`<option value="${g}" ${g===row.grade?'selected':''}>${g}</option>`).join('')}</select></label><button type="button" class="secondary remove-result" aria-label="Remove module">×</button>`;
+    $('#resultRows').append(div);
+  }
+  function resultRows(){return $$('.result-edit-row').map(row=>Object.fromEntries([...row.querySelectorAll('input,select')].map(input=>[input.name,input.value])))}
+  function previewResults(){try{const stats=R.stats(R.validateRows(resultRows()));$('#resultsPreview').textContent=`${stats.au} earned AU · ${stats.gradedAu} graded AU · GPA ${stats.gpa==null?'—':stats.gpa.toFixed(2)}`;}catch{$('#resultsPreview').textContent='Complete each module, AU and grade to calculate GPA.'}}
+  function openResults(term){
+    editingResultId=term?.id||'';resultReadToken++;
+    const form=$('#resultsForm');form.reset();$('#resultRows').innerHTML='';
+    const profile=academic().profile,active=R.termKey(bridge.getState().semester.start),[year]=active.split('-').map(Number),intake=Math.min(year,Number(profile.intakeYear)||year),options=[];
+    for(let y=intake;y<=year;y++)for(const sem of [1,2]){const key=y+'-s'+sem;if(key<=active)options.push({key,label:R.termLabel(R.termDates(y,sem).start,intake)})}
+    const selected=term?.termKey||options.at(-2)?.key||active;
+    $('#resultsTerm').innerHTML=options.reverse().map(o=>`<option value="${o.key}">${safe(o.label)}</option>`).join('');$('#resultsTerm').value=selected;
+    $('#resultsReplace').innerHTML='<option value="">Do not replace</option>'+academic().completedTerms.filter(t=>!t.modules?.length).map(t=>`<option value="${safe(t.id)}">${safe(t.label)} · ${Number(t.au)||0} AU</option>`).join('');
+    (term?.modules?.length?term.modules:[{}]).forEach(resultRow);$('#resultsStatus').textContent='Upload your report or enter results manually.';$('#readResults').disabled=false;$('#readResultsAI').disabled=false;previewResults();$('#resultsDialog').showModal();
+  }
+  async function readResults(useAI){
+    const files=[...$('#resultsPhotos').files];if(!files.length||files.length>3||files.some(f=>!f.type.startsWith('image/'))){$('#resultsStatus').textContent='Choose 1–3 image screenshots.';return}
+    if(useAI&&!bridge.hasGoogleIdentity()){$('#resultsStatus').textContent='Continue with Google to use AI, or use the on-device reader.';return}
+    if(useAI&&!confirm('Send the selected screenshots to the AI reader using one scan credit? Crop out identifying information first.'))return;
+    if(resultRows().some(r=>r.module)&&!confirm('Replace the current review rows with the screenshot extraction? Nothing is saved until you confirm results.'))return;
+    const token=++resultReadToken,status=$('#resultsStatus');$('#readResults').disabled=$('#readResultsAI').disabled=true;status.textContent='Reading screenshots…';let worker;
+    try{
+      let modules,warnings=[];
+      if(useAI){
+        const {data}=await bridge.getClient().auth.getSession(),accessToken=data.session?.access_token;if(!accessToken)throw Error('Sign in again to use AI.');
+        const images=await Promise.all(files.map(prepareAIImage));
+        const response=await fetch('/api/read-timetable',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+accessToken},body:JSON.stringify({mode:'results',images})});
+        const result=await response.json();if(!response.ok)throw Error(result.error||'AI reading failed');if(!result.isResultsReport)throw Error('Use screenshots from one NTU results semester.');modules=result.modules;warnings=result.warnings||[];
+      }else{
+        await loadTesseract();worker=await Tesseract.createWorker('eng');const results=[];for(const file of files){const recognition=await worker.recognize(file);results.push(recognition.data.text)}modules=R.parseReport(results.join('\n'));
+      }
+      if(token!==resultReadToken||!$('#resultsDialog').open)return;
+      if(!modules?.length)throw Error('No complete course rows detected. Try the AI reader or enter modules manually.');
+      $('#resultRows').innerHTML='';modules.forEach(resultRow);previewResults();status.textContent=`Found ${modules.length} module(s). Verify the selected semester, every grade and AU, and add any missing rows. ${warnings.join(' ')}`;
+    }catch(error){if(token===resultReadToken)status.textContent=error.message+' You can still enter or correct rows manually.'}
+    finally{if(worker)await worker.terminate().catch(()=>{});if(token===resultReadToken)$('#readResults').disabled=$('#readResultsAI').disabled=false;}
+  }
+  $('#openResults').onclick=()=>openResults();
+  $('#closeResults').onclick=()=>$('#resultsDialog').close();
+  $('#resultsDialog').addEventListener('close',()=>{resultReadToken++;});
+  $('#readResults').onclick=()=>readResults(false);
+  $('#readResultsAI').onclick=()=>readResults(true);
+  $('#addResultRow').onclick=()=>{resultRow();previewResults()};
+  $('#resultRows').addEventListener('input',previewResults);
+  $('#resultRows').addEventListener('click',event=>{if(event.target.closest('.remove-result')){event.target.closest('.result-edit-row').remove();previewResults()}});
+  $('#resultsForm').onsubmit=event=>{
+    event.preventDefault();
+    try{
+      if($('#readResults').disabled)throw Error('Wait for the screenshot reading to finish.');
+      const modules=R.validateRows(resultRows()),key=$('#resultsTerm').value,label=$('#resultsTerm').selectedOptions[0]?.textContent,stats=R.stats(modules),terms=academic().completedTerms;
+      if(!key||!label)throw Error('Choose a semester.');
+      const existing=terms.find(t=>t.termKey===key),replaceId=$('#resultsReplace').value;
+      if(existing&&existing.id!==editingResultId&&!confirm('Results already exist for this semester. Replace them with the reviewed rows?'))return;
+      if(!confirm(`Save ${modules.length} reviewed modules for ${label}? Confirm every row matches your official results.`))return;
+      academic().completedTerms=terms.filter(t=>t.id!==editingResultId&&t.id!==replaceId&&t.termKey!==key);
+      academic().completedTerms.push({id:existing?.id||editingResultId||crypto.randomUUID(),label,termKey:key,au:stats.au,modules});
+      $('#resultsDialog').close();save();notify('Semester results saved; GPA and CGPA updated');
+    }catch(error){$('#resultsStatus').textContent=error.message;}
+  };
   $('#academicProfileForm').addEventListener('submit',event=>{event.preventDefault();academic().profile={...academic().profile,...Object.fromEntries(new FormData(event.currentTarget)),...auProfileMetadata(event.currentTarget)};academic().onboarding={status:'complete',completed:true,completedAt:new Date().toISOString()};save();notify('Academic profile saved')});
   $('#completedTermForm').addEventListener('submit',event=>{event.preventDefault();const values=Object.fromEntries(new FormData(event.currentTarget));academic().completedTerms.push({id:crypto.randomUUID(),label:values.label.trim(),au:Number(values.au)});event.currentTarget.reset();save();notify('Completed semester added')});
   $('#moduleSearch').addEventListener('input',()=>{moduleLimit=90;renderModules()});
@@ -341,7 +409,8 @@
     const detail=event.target.closest('[data-module-detail]');if(detail){openModule(detail.dataset.moduleDetail);return}
     if(event.target.closest('[data-close-module]')){$('#moduleDialog').close();return}
     if(event.target.closest('[data-source-link]')){window.open($('#moduleDialog').dataset.sourceUrl||catalogue.meta.sourceUrl,'_blank','noopener');return}
-    const term=event.target.closest('[data-remove-term]');if(term){academic().completedTerms=academic().completedTerms.filter(item=>item.id!==term.dataset.removeTerm);save();return}
+    const edit=event.target.closest('[data-edit-results]');if(edit){openResults(academic().completedTerms.find(t=>t.id===edit.dataset.editResults));return}
+    const term=event.target.closest('[data-remove-term]');if(term){if(!confirm('Remove this semester record?'))return;academic().completedTerms=academic().completedTerms.filter(item=>item.id!==term.dataset.removeTerm);save();return}
     const exam=event.target.closest('[data-remove-exam]');if(exam){academic().personalExams=academic().personalExams.filter(item=>item.id!==exam.dataset.removeExam);save();return}
     if(event.target.closest('[data-close-exam]')){$('#examDialog').close();return}
   });
@@ -366,3 +435,4 @@
   render();
   if(academic().onboarding.status==='new'&&!academic().onboarding.completed)setTimeout(()=>openOnboarding(0),350);
 })();
+

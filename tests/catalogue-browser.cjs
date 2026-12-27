@@ -5,14 +5,14 @@ const path=require('node:path');
 const http=require('node:http');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
-const seed={semester:{name:'AY 2026/27 · Sem 1',start:'2026-08-10',end:'2026-12-04',recessStart:'2026-09-28',recessEnd:'2026-10-02'},items:[{id:'keep-class',type:'class',module:'AB1201',title:'Existing class',day:'Monday',startTime:'09:30',endTime:'11:20',reminder:30},{id:'keep-task',type:'todo',title:'Keep task',date:'2026-10-20',completed:false,reminder:0}],appMeta:{dataVersion:31,installation:'legacy'},academic:{onboarding:{status:'complete',completed:true},semesterSelection:['AB1201','MS4681']}};
+const seed={semester:{name:'AY 2026/27 · Sem 1',start:'2026-08-10',end:'2026-12-04',recessStart:'2026-09-28',recessEnd:'2026-10-02'},items:[{id:'keep-class',type:'class',module:'AB1201',title:'Existing class',day:'Monday',startTime:'09:30',endTime:'11:20',reminder:30},{id:'keep-task',type:'todo',title:'Keep task',date:'2026-10-20',completed:false,reminder:0}],appMeta:{dataVersion:31,installation:'legacy'},academic:{onboarding:{status:'complete',completed:true},catalogueId:'2026-s2-ntumods',semesterSelection:['AB1201','MS4681']}};
 const server=http.createServer(async(req,res)=>{try{const file=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+path.sep)&&file!==root)throw Error();const target=file===root?path.join(root,'index.html'):file;const bytes=await fs.readFile(target);res.setHeader('Content-Type',target.endsWith('.js')?'text/javascript':target.endsWith('.css')?'text/css':target.endsWith('.json')?'application/json':'text/html');res.end(bytes)}catch{res.statusCode=404;res.end('Not found')}});
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url=`http://127.0.0.1:${server.address().port}/`;
  const browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});
  const errors=[];
- async function context(options={}){const c=await browser.newContext({serviceWorkers:'block',...options});await c.route('**/*',route=>{const u=new URL(route.request().url());return u.hostname==='127.0.0.1'?route.continue():route.abort()});await c.addInitScript(state=>{localStorage.setItem('ntu-planner-v1',JSON.stringify(state));localStorage.setItem('ntu-planner-guided-tour-v1','tested')},seed);const page=await c.newPage();page.on('pageerror',error=>errors.push(error.message));return{c,page}}
+ async function context(options={}){const c=await browser.newContext({serviceWorkers:'block',...options});await c.route('**/*',route=>{const u=new URL(route.request().url());return u.hostname==='127.0.0.1'?route.continue():route.abort()});await c.addInitScript(state=>{localStorage.setItem('ntu-planner-v1',JSON.stringify(state));localStorage.setItem('ntu-planner-guided-tour-v1','tested')},seed);const page=await c.newPage();await page.clock.setFixedTime(new Date('2026-10-20T12:00:00+08:00'));page.on('pageerror',error=>errors.push(error.message));return{c,page}}
  try{
  const {c,page}=await context({viewport:{width:1440,height:1000}});
  await page.goto(url);await page.waitForFunction(()=>document.querySelector('#catalogueSelect').options.length===5&&!document.querySelector('#catalogueSelect').disabled);
@@ -59,4 +59,5 @@ const server=http.createServer(async(req,res)=>{try{const file=path.resolve(root
  assert.deepEqual(errors,[]);console.log('PASS: default term, both study modes, pagination, search, unpublished indexes, missing selections, selection isolation, data preservation, desktop/mobile layout, keyboard, invalid-source recovery');
  }finally{await browser.close();server.close()}
 })().catch(error=>{console.error(error);server.close();process.exitCode=1});
+
 

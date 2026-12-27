@@ -32,6 +32,7 @@ const server = http.createServer(async (req, res) => {
     await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
     await context.addInitScript(state => { localStorage.setItem('ntu-planner-v1', JSON.stringify(state)); localStorage.setItem('ntu-planner-guided-tour-v1', 'tested'); }, seed);
     const page = await context.newPage();
+    await page.clock.setFixedTime(new Date('2027-01-12T12:00:00+08:00'));
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.waitForFunction(() => document.querySelector('#catalogueSelect').options.length === 5);
@@ -133,3 +134,4 @@ const server = http.createServer(async (req, res) => {
     console.log('PASS: AI sign-in, interpretation, review gate, real timetable rules, credit-free generation, stale response handling, quota fallback, escaped notes, apply with data preservation, desktop/mobile and keyboard. AI responses were simulated.');
   } finally { await browser?.close(); server.close(); }
 })().catch(error => { console.error(error); server.close(); process.exitCode = 1; });
+

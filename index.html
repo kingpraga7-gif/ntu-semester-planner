@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="calendar-colors.css?v=26" />
   <link rel="stylesheet" href="item-form.css?v=26" />
   <link rel="stylesheet" href="academic-platform.css?v=42" />
-  <link rel="stylesheet" href="academic-platform-overrides.css?v=45" />
+  <link rel="stylesheet" href="academic-platform-overrides.css?v=46" />
   <link rel="stylesheet" href="app-tour.css?v=34" />
   <title>NTU Semester Planner</title>
 </head>
@@ -90,7 +90,7 @@
 
       <section id="degreeView" class="view">
         <div class="section-title"><div><p class="kicker">YOUR ACADEMIC JOURNEY</p><h2>Degree progress</h2></div><span class="source-badge">Planning estimate</span></div>
-        <div id="degreeSummary" class="degree-summary"></div>
+        <div id="degreeSummary" class="degree-summary"></div><div id="gpaSummary" class="degree-summary gpa-summary"></div>
         <div class="academic-grid">
           <form id="academicProfileForm" class="panel form-panel academic-profile-form">
             <div class="panel-head"><div><p class="kicker">STUDENT PROFILE</p><h3>Personalise your pathway</h3></div><span id="profileStatus" class="status-chip">Local only</span></div>
@@ -101,9 +101,9 @@
             <button class="primary" type="submit">Save academic profile</button><p class="fine-print">This is a planning aid. NTU Degree Audit remains the official graduation record.</p>
           </form>
           <section class="panel form-panel">
-            <div class="panel-head"><div><p class="kicker">PAST SEMESTERS</p><h3>Record completed AUs</h3></div></div>
+            <div class="panel-head"><div><p class="kicker">PAST SEMESTERS</p><h3>Semester results</h3></div></div><button id="openResults" type="button" class="primary">＋ Import results screenshot</button><p class="fine-print">Review each course before saving. GPA is calculated on the NTU 5-point scale.</p><details><summary>Add a previous semester’s total AU only</summary>
             <form id="completedTermForm" class="inline-academic-form"><label>Semester<input name="label" required maxlength="50" placeholder="e.g. Y1 Semester 1" /></label><label>Passed AUs<input name="au" required type="number" min="0" max="40" /></label><button class="primary" type="submit">Add</button></form>
-            <div id="completedTerms" class="completed-terms"></div>
+            </details><div id="completedTerms" class="completed-terms"></div>
           </section>
         </div>
       </section>
@@ -179,7 +179,7 @@
       <section id="locationsView" class="view"><div class="section-title locations-title"><div><p class="kicker">FIND YOUR CLASS</p><h2>Campus locations</h2></div><span id="venueMatchSummary" class="match-summary"></span></div><div class="location-search panel"><label for="venueSearch">Search a room, building or code</label><div class="location-search-row"><input id="venueSearch" type="search" autocomplete="off" placeholder="Try LT19, LHS-TR+38, The Arc or S4-CL4"/><button id="clearVenueSearch" class="secondary" type="button">Clear</button></div><div id="venueQuickFilters" class="venue-filters"><button class="active" data-venue-filter="all">All</button><button data-venue-filter="my">My classes</button><button data-venue-filter="North Spine">North</button><button data-venue-filter="South Spine">South</button><button data-venue-filter="The Hive">The Hive</button><button data-venue-filter="The Arc">The Arc</button><button data-venue-filter="NBS">NBS</button><button data-venue-filter="SCSE">SCSE</button></div></div><div id="venueResults" class="venue-results" aria-live="polite"></div><p class="venue-source-note">Room codes and addresses are matched from NTU facilities information. Always follow current campus signs if they differ.</p></section>
 
       <section id="settingsView" class="view"><div class="section-title"><div><p class="kicker">YOUR PLANNER</p><h2>Settings</h2></div></div><div class="settings-grid">
-        <form id="semesterForm" class="panel form-panel"><h3>Semester dates</h3><label>Semester name<input name="name" required /></label><div class="form-row"><label>Teaching Week 1 starts<input name="start" type="date" required /><small>Choose the Monday of Week 1.</small></label><label>Last teaching day<input name="end" type="date" required /></label></div><div class="form-row"><label>Recess begins<input name="recessStart" type="date" /></label><label>Recess ends<input name="recessEnd" type="date" /></label></div><button class="primary" type="submit">Save semester</button></form>
+        <form id="semesterForm" class="panel form-panel"><h3>Semester dates</h3><label>Semester name<input name="name" required /></label><div class="form-row"><label>Teaching Week 1 starts<input name="start" type="date" required /><small>Choose the Monday of Week 1.</small></label><label>Last teaching day<input name="end" type="date" required /></label></div><div class="form-row"><label>Recess begins<input name="recessStart" type="date" /></label><label>Recess ends<input name="recessEnd" type="date" /></label></div><button class="primary" type="submit">Save semester</button><p id="termDateNote" class="fine-print"></p><button type="button" class="secondary" id="restoreArchivedClasses" hidden>Copy archived timetable to active semester</button></form>
         <div class="panel form-panel">
           <div class="settings-guide-card"><div><span aria-hidden="true">?</span><div><h3>Need a quick tour?</h3><p>Learn the calendar, timetable reader, tasks, modules, locations and cloud sync in a few short steps.</p></div></div><button id="replayAppGuide" class="secondary" type="button">Start guided tutorial</button></div>
           <hr/>
@@ -213,6 +213,15 @@
   <dialog id="appTourDialog" class="app-tour-dialog" aria-labelledby="appTourTitle"><div class="app-tour-shell"><button id="closeAppTour" class="close app-tour-close" type="button" aria-label="Close guided tutorial">×</button><div id="appTourVisual" class="app-tour-visual" aria-hidden="true"></div><div class="app-tour-content"><div class="app-tour-progress"><span id="appTourStepLabel">STEP 1 OF 8</span><div id="appTourDots" aria-hidden="true"></div></div><p id="appTourKicker" class="kicker">WELCOME</p><h2 id="appTourTitle">Your NTU day in one place.</h2><p id="appTourCopy" class="app-tour-copy"></p><div id="appTourTips" class="app-tour-tips"></div><button id="appTourOpenArea" class="text-button app-tour-open-area" type="button">Open this area →</button><div class="app-tour-actions"><button id="appTourSkip" class="text-button" type="button">Skip tutorial</button><span></span><button id="appTourBack" class="secondary" type="button">Back</button><button id="appTourNext" class="primary" type="button">Next</button></div></div></div></dialog>
   <dialog id="venueDialog" class="venue-dialog"><div id="venueDialogContent"></div></dialog>
   <dialog id="moduleDialog" class="academic-dialog"><div id="moduleDialogContent"></div></dialog>
+  <dialog id="resultsDialog" class="academic-dialog results-dialog"><form id="resultsForm" class="form-panel"><div class="dialog-head"><div><p class="kicker">ACADEMIC RESULTS</p><h2>Import semester results</h2></div><button id="closeResults" class="close" type="button" aria-label="Close results import">×</button></div>
+  <label>Semester<select id="resultsTerm" required></select></label>
+  <label>Results screenshots (up to 3)<input id="resultsPhotos" type="file" accept="image/*" multiple /></label>
+  <p class="fine-print">Crop out your name and matriculation number. The on-device reader processes images locally; the optional AI reader sends the cropped screenshots to OpenAI and uses your existing scan allowance. Only reviewed course data is saved and synced.</p>
+  <div class="results-actions"><button id="readResults" type="button" class="secondary">Read on device</button><button id="readResultsAI" type="button" class="secondary">Read with AI</button></div>
+  <p id="resultsStatus" class="fine-print" role="status">Upload your report or enter results manually.</p>
+  <div id="resultRows" class="result-rows"></div><button id="addResultRow" class="secondary" type="button">＋ Add module</button>
+  <label>Replace existing AU-only record (optional)<select id="resultsReplace"><option value="">Do not replace</option></select></label>
+  <p id="resultsPreview" class="fine-print"></p><div class="dialog-actions"><span></span><button class="primary" type="submit">Save reviewed results</button></div></form></dialog>
   <dialog id="examDialog" class="academic-dialog"><form id="examForm" class="form-panel"><div class="dialog-head"><div><p class="kicker">PERSONAL ASSESSMENT</p><h2>Add exam or test</h2></div><button class="close" type="button" data-close-exam aria-label="Close">×</button></div><label>Title<input name="title" required maxlength="140" placeholder="e.g. Midterm quiz" /></label><label>Module code<input name="module" maxlength="20" placeholder="e.g. AB1501" /></label><div class="form-row"><label>Date<input name="date" type="date" required /></label><label>Start time<input name="startTime" type="time" /></label></div><div class="form-row"><label>End time<input name="endTime" type="time" /></label><label>Venue<input name="venue" maxlength="120" /></label></div><div class="dialog-actions"><span></span><button class="secondary" type="button" data-close-exam>Cancel</button><button class="primary" type="submit">Save assessment</button></div></form></dialog>
   <dialog id="onboardingDialog" class="academic-dialog onboarding-dialog">
     <form id="onboardingForm">
@@ -257,11 +266,13 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="venue-data.js?v=42" defer></script>
   <script src="venue-guide.js?v=42" defer></script>
-  <script src="app.js?v=45" defer></script>
+  <script src="academic-records.js?v=46" defer></script>
+  <script src="app.js?v=46" defer></script>
   <script src="app-tour.js?v=42" defer></script>
   <script src="planner-preferences.js?v=45" defer></script>
   <script src="planner-engine.js?v=45" defer></script>
   <script src="planner-assistant.js?v=45" defer></script>
-  <script src="academic-platform.js?v=45" defer></script>
+  <script src="academic-platform.js?v=46" defer></script>
 </body>
 </html>
+

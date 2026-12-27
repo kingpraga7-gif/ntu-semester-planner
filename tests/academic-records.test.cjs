@@ -1,0 +1,20 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const R=require('../academic-records.js');
+const seed=()=>({semester:{name:'AY 2026/27 · Sem 1',start:'2026-08-10',end:'2026-12-04',recessStart:'2026-09-28',recessEnd:'2026-10-02'},items:[{id:'c',type:'class'},{id:'a',type:'assignment'}],academic:{profile:{intakeYear:'2026',studyYear:'1'},catalogueId:'2026-s1-full-time',completedTerms:[{id:'r',au:18}]}});
+test('rollover archives only recurring classes, preserves records, switches catalogue and is idempotent',()=>{const s=seed();assert.equal(R.rollover(s,'2026-12-04'),false);assert.equal(R.rollover(s,'2026-12-28'),true);assert.equal(s.semester.start,'2027-01-11');assert.equal(s.semester.end,'2027-04-16');assert.match(s.semester.name,/Year 1.*Sem 2/);assert.equal(s.academic.catalogueId,'2026-s2-full-time');assert.deepEqual(s.items,[{id:'a',type:'assignment'}]);assert.equal(s.academic.timetableHistory[0].classes[0].id,'c');assert.equal(s.academic.completedTerms[0].au,18);assert.equal(R.rollover(s,'2026-12-28'),false);assert.equal(s.academic.timetableHistory.length,1);});
+test('repairs broken screenshot import without discarding new classes',()=>{const s=seed();s.semester.start='2027-01-11';assert.equal(R.rollover(s,'2026-12-28'),true);assert.equal(s.semester.end,'2027-04-16');assert.equal(s.items[0].id,'c');assert.match(s.semester.name,/Sem 2/);});
+test('advances to next academic year and marks future date estimate provisional',()=>{const s=seed();R.rollover(s,'2027-05-08');assert.equal(s.academic.profile.studyYear,'2');assert.equal(R.termKey(s.semester.start),'2027-s1');assert.equal(s.semester.provisional,true);});
+test('GPA weights by AU, excludes pass/fail or exemptions and includes F',()=>{const rows=R.validateRows([{module:'AB1201',au:3,grade:'A'},{module:'AB1202',au:4,grade:'B+'},{module:'AB1203',au:2,grade:'F'},{module:'AB1204',au:3,grade:'S'},{module:'AB1205',au:2,grade:'EX'}]);assert.deepEqual(R.stats(rows),{au:10,gradedAu:9,weighted:31,gpa:31/9});assert.equal(R.cumulative([{modules:rows},{au:4},{modules:[{module:'AB1301',au:3,grade:'A-'}]}]).gpa,44.5/12);assert.equal(R.cumulative([{modules:rows},{au:4}]).partial,true);});
+test('report OCR extracts rows and deduplicates overlapping screenshots',()=>{const rows=R.parseReport('AB1201 Financial Management 3.0 A-\nSC1001 Intro to Computing 4 B+\nAB1201 Financial Management 3.0 A-');assert.equal(rows.length,2);assert.equal(rows[0].grade,'A-');assert.equal(rows[1].au,4);assert.throws(()=>R.validateRows([...rows,rows[0]]));assert.throws(()=>R.validateRows([{module:'AB1201',au:'',grade:'A'}]));});
+test('actual calendar occurrence logic includes first Monday and skips recess',()=>{
+ const vm=require('node:vm'),fs=require('node:fs'),src=fs.readFileSync(require.resolve('../app.js'),'utf8');
+ const funcs=['localDate','isRecess','teachingWeek','parseTeachingWeeks','occursOn'].map(name=>src.split('function '+name+'(')[1].split('\n')[0]).map((body,i)=>'function '+['localDate','isRecess','teachingWeek','parseTeachingWeeks','occursOn'][i]+'('+body);
+ const ctx={state:{semester:R.termDates(2026,2)},DAY_NAMES:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],localISODate:d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+ vm.createContext(ctx);vm.runInContext(funcs.join('\n'),ctx);
+ const item={type:'class',day:'Monday',weeks:[1,8]};
+ assert.equal(ctx.occursOn(item,new Date(2027,0,11,0)),true);
+ assert.equal(ctx.occursOn(item,new Date(2027,2,1,0)),false);
+ assert.equal(ctx.occursOn(item,new Date(2027,2,8,0)),true);
+ assert.equal(ctx.occursOn(item,new Date(2027,3,19,0)),false);
+});
