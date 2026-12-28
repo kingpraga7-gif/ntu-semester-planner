@@ -41,6 +41,11 @@
       await Promise.all(catalogueManifest.catalogues.map(async entry=>{
         try{const result=await fetch(entry.path,{cache:'no-store'});if(!result.ok)throw Error('Source unavailable');catalogues.set(entry.id,validateCatalogue(await result.json(),entry))}catch(error){console.warn(entry.id,error.message)}
       }));
+      window.NTU_PUBLIC_VENUES=[...new Set([...catalogues.values()].flatMap(c=>c.modules.flatMap(m=>m.indexes.flatMap(i=>i.sessions.map(s=>s.venue)))).filter(Boolean))];window.renderLocations?.();
+      // Preserve the old NTUMods snapshot as history; move its saved selection to the current WISH catalogue.
+      if(academic().catalogueId==='2026-s2-ntumods'&&!academic().catalogueMigrated49&&catalogues.has('2026-s2-full-time')){
+        const area=academic();area.catalogueSelections??={};area.catalogueSelections['2026-s2-full-time']=[...new Set([...(area.catalogueSelections['2026-s2-full-time']||[]),...(area.catalogueSelections['2026-s2-ntumods']||[])])];area.catalogueId='2026-s2-full-time';area.catalogueMigrated49=true;save();
+      }
       const requested=academic().catalogueId||catalogueManifest.catalogues.find(entry=>entry.academicYearStart+'-s'+entry.semester===R.termKey(bridge.getState().semester.start))?.id||catalogueManifest.defaultCatalogue;
       selectCatalogue(catalogueManifest.catalogues.some(entry=>entry.id===requested)?requested:catalogueManifest.defaultCatalogue,false);
     }catch(error){catalogueError='Module catalogues could not load. Reconnect and reload the page; your planner is kept.';render();notify(catalogueError)}
@@ -161,10 +166,15 @@
 
   }
 
+  function exploreModules(){
+    const personal=R.personalModules(academic(),bridge.getState().items,currentTermKey()),byCode=new Map(personal.map(m=>[m.code,m]));
+    return [...personal.filter(m=>!moduleByCode(m.code)),...catalogue.modules.map(m=>byCode.has(m.code)?{...m,registered:true,au:R.validAu(m.au)?m.au:byCode.get(m.code).au}:m)];
+  }
   function visibleModules(){
     const query=$('#moduleSearch')?.value.trim().toLowerCase()||'',selected=new Set(semesterSelection());
-    return catalogue.modules.filter(module=>{
-      if(moduleScope==='relevant'&&!isRelevant(module))return false;
+    return exploreModules().filter(module=>{
+      if(moduleScope==='relevant'&&!module.personal&&!module.registered&&!isRelevant(module))return false;
+      if(moduleScope==='personal'&&!module.personal&&!module.registered)return false;
       if(moduleScope==='selected'&&!selected.has(module.code))return false;
       return !query||`${module.code} ${module.title}`.toLowerCase().includes(query);
     });
@@ -179,7 +189,7 @@
     $('#catalogueStatus').textContent=catalogueError||`${catalogueLabel()}. ${stale?'This snapshot is over 14 days old; check NTU for changes. ':`Loaded from ${catalogue.meta.source||'the published source'}. `}${catalogue.meta.notices?.length?catalogue.meta.notices.join(' · ')+'. ':''}${missing.length?`${missing.join(', ')} are no longer listed in this catalogue; saved selections have been kept.`:''}`;
     $('#plannerCatalogueStatus').textContent=`Planning with ${catalogueLabel()}. ${catalogueMatchesSemester()?'Semester dates match this catalogue.':'Update your semester dates in Settings before applying a timetable from this term.'}`;
     const results=visibleModules(),selected=new Set(semesterSelection()),shown=results.slice(0,moduleLimit);
-    $('#moduleResults').innerHTML=shown.map(module=>`<article class="module-card" data-module-card="${safe(module.code)}"><div class="module-card-head"><span class="module-code">${safe(module.code)}</span><span class="module-au">${module.au??'—'} AU</span></div><h3>${safe(module.title)}</h3><p>${safe(module.prerequisites?`Prerequisite: ${module.prerequisites}`:(module.notes?.[0]||'Published class schedule available.'))}</p><div class="module-meta"><span>${module.indexes.length} index${module.indexes.length===1?'':'es'}</span><span>${isRelevant(module)?'Suggested for profile':'Explore option'}</span></div><footer><button class="details-button" type="button" data-module-detail="${safe(module.code)}">View details</button><button class="shortlist-button ${selected.has(module.code)?'selected':''}" type="button" data-semester-module="${safe(module.code)}">${selected.has(module.code)?'✓ In semester':'＋ Add to semester'}</button></footer></article>`).join('')||'<div class="empty panel">No modules match this view. <button type="button" class="secondary" data-go="degree" id="addMissingRegistration">Record a missing registered module</button></div>';
+    $('#moduleResults').innerHTML=shown.map(module=>`<article class="module-card" data-module-card="${safe(module.code)}"><div class="module-card-head"><span class="module-code">${safe(module.code)}</span><span class="module-au">${module.au??'—'} AU</span></div><h3>${safe(module.title)}</h3><p>${safe(module.prerequisites?`Prerequisite: ${module.prerequisites}`:(module.personal?'From your degree progress; no published indexes in this catalogue.':module.notes?.[0]||'Published class schedule available.'))}</p><div class="module-meta"><span>${module.indexes.length} index${module.indexes.length===1?'':'es'}</span><span>${module.personal?'Your degree record':module.registered?'In your degree record':isRelevant(module)?'Suggested for profile':'Explore option'}</span></div><footer><button class="details-button" type="button" data-module-detail="${safe(module.code)}">View details</button>${module.personal?'<span class="fine-print">No published indexes</span>':`<button class="shortlist-button ${selected.has(module.code)?'selected':''}" type="button" data-semester-module="${safe(module.code)}">${selected.has(module.code)?'✓ In semester':'＋ Add to semester'}</button>`}</footer></article>`).join('')||'<div class="empty panel">No modules match this view. <button type="button" class="secondary" data-go="degree" id="addMissingRegistration">Record a missing registered module</button></div>';
     $('#moduleResultCount').textContent=`Showing ${shown.length} of ${results.length} matching modules`;
     $('#showMoreModules').hidden=shown.length>=results.length;
     renderPlannerModuleOptions();
@@ -193,14 +203,16 @@
 
   function toggleSemesterModule(code){
     const selection=semesterSelection(),index=selection.indexOf(code);
-    if(index>=0)selection.splice(index,1);else selection.push(code);
+    if(index>=0)selection.splice(index,1);else if(moduleByCode(code))selection.push(code);else return;
     if(!academic().shortlist.includes(code))academic().shortlist.push(code);
     plannerAssistant?.invalidate('Module selection changed. Generate fresh options.');
     save();notify(index>=0?`${code} removed from this semester`:`${code} added to this semester`);
   }
 
   function openModule(code){
-    const module=moduleByCode(code);if(!module)return;const selected=semesterSelection().includes(code);$('#moduleDialog').dataset.sourceUrl=module.sourceUrl||catalogue.meta.sourceUrl;
+    const module=moduleByCode(code)||exploreModules().find(m=>m.code===code);if(!module)return;
+    if(module.personal){$('#moduleDialogContent').innerHTML=`<div class="module-detail"><div class="dialog-head"><div><p class="kicker">${safe(module.code)} · ${module.au??'—'} AU</p><h2>${safe(module.title)}</h2></div><button class="close" type="button" data-close-module>×</button></div><p class="notice">From your own degree progress. No class indexes are published in this catalogue, so this module cannot be automatically scheduled.</p><p>Recorded in: ${safe(module.terms.join(', ')||'Current semester')}</p></div>`;$('#moduleDialog').showModal();return;}
+    const selected=semesterSelection().includes(code);$('#moduleDialog').dataset.sourceUrl=module.sourceUrl||catalogue.meta.sourceUrl;
     $('#moduleDialogContent').innerHTML=`<div class="module-detail"><div class="dialog-head"><div><p class="kicker">${safe(module.code)} · ${module.au??'—'} AU</p><h2>${safe(module.title)}</h2></div><button class="close" type="button" data-close-module aria-label="Close">×</button></div><div class="module-detail-grid"><div class="detail-box"><small>Prerequisites</small><b>${safe(module.prerequisites||'Not stated in the public schedule')}</b></div><div class="detail-box"><small>Profile match</small><b>${isRelevant(module)?'Suggested by pilot faculty rules':'Available in Explore all'}</b></div></div>${module.notes?.length?`<div class="catalogue-note"><b>Published remarks</b><span>${safe(module.notes.join(' · '))}</span></div>`:''}<h3>Published indexes · ${safe(catalogueLabel())}</h3>${!module.indexes.length?'<p class="notice">NTU has not published class indexes for this module yet. It cannot be scheduled until they are available.</p>':''}<div class="index-list">${module.indexes.slice(0,30).map(index=>`<article class="index-card"><header><span>Index ${safe(index.index)}${index.studyModes?` · ${safe(index.studyModes.join(' / '))}`:''}</span><span>${index.sessions.length} session${index.sessions.length===1?'':'s'}</span></header>${index.sessions.map(session=>`<div class="session-line"><b>${safe(session.type)}</b><span>${safe(session.day)} ${safe(session.start)}–${safe(session.end)} · ${safe(session.venue||'TBA')}</span><span>${safe(session.weeks||'Every teaching week')}</span></div>`).join('')}</article>`).join('')}${module.indexes.length>30?`<p class="fine-print">Showing 30 of ${module.indexes.length} published indexes.</p>`:''}</div><div class="dialog-actions"><button class="secondary" type="button" data-source-link>Open data source</button><span></span><button class="primary" type="button" data-semester-module="${safe(code)}">${selected?'Remove from semester':'Add to semester'}</button></div></div>`;
     $('#moduleDialog').showModal();
   }

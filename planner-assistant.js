@@ -7,6 +7,12 @@ window.PlannerAssistant = {
     let revision = 0, requestController = null, aiBusy = false, generating = false;
     let reviewNeeded = false, plans = [], planSignature = '';
     const status = message => { $('#plannerAiStatus').textContent = message; };
+    function addBlock(block={day:'Monday',start:'12:00',end:'13:00',required:true}) {
+      const row=document.createElement('div');row.className='planner-block-row';
+      row.innerHTML=`<label>Day<select data-block-day>${P.days.map(day=>`<option>${day}</option>`).join('')}</select></label><div class="form-row"><label>From<input data-block-start type="time"></label><label>Until<input data-block-end type="time"></label></div><label class="check-line"><input data-block-required type="checkbox"> Required</label><button class="text-button" type="button" data-remove-block>Remove</button>`;
+      row.querySelector('[data-block-day]').value=block.day;row.querySelector('[data-block-start]').value=block.start;row.querySelector('[data-block-end]').value=block.end;row.querySelector('[data-block-required]').checked=block.required;
+      $('#plannerBlockedTimes').append(row);
+    }
     function preferences() {
       return {
         allowedDays: [...form.querySelectorAll('[name="allowedDays"]:checked')].map(input => input.value),
@@ -16,14 +22,18 @@ window.PlannerAssistant = {
         maxDays: fields.maxDays.value ? Number(fields.maxDays.value) : null,
         maxDaysRequired: fields.maxDaysRequired.checked,
         tutorialOrder: fields.tutorialOrder.value,
-        tutorialRequired: fields.tutorialRequired.checked, compact: fields.compact.checked
+        tutorialRequired: fields.tutorialRequired.checked, compact: fields.compact.checked,
+        blockedTimes:[...$('#plannerBlockedTimes').children].map(row=>({day:row.querySelector('[data-block-day]').value,start:row.querySelector('[data-block-start]').value,end:row.querySelector('[data-block-end]').value,required:row.querySelector('[data-block-required]').checked})),
+        lunchStart:fields.lunchStart.value||null,lunchEnd:fields.lunchEnd.value||null,lunchMinutes:fields.lunchMinutes.value?Number(fields.lunchMinutes.value):null,lunchRequired:fields.lunchRequired.checked,
+        minBreak:fields.minBreak.value?Number(fields.minBreak.value):null,breakRequired:fields.breakRequired.checked,priority:fields.priority.value
       };
     }
     function hydrate(saved) {
       const p = P.defaults(saved);
       for (const input of form.querySelectorAll('[name="allowedDays"]')) input.checked = p.allowedDays.includes(input.value);
-      for (const key of ['earliest', 'latest', 'maxDays', 'tutorialOrder']) fields[key].value = p[key] ?? '';
-      for (const key of ['daysRequired', 'hoursRequired', 'maxDaysRequired', 'tutorialRequired', 'compact']) fields[key].checked = p[key];
+      for (const key of ['earliest', 'latest', 'maxDays', 'tutorialOrder','lunchStart','lunchEnd','lunchMinutes','minBreak','priority']) fields[key].value = p[key] ?? '';
+      for (const key of ['daysRequired', 'hoursRequired', 'maxDaysRequired', 'tutorialRequired', 'compact','lunchRequired','breakRequired']) fields[key].checked = p[key];
+      $('#plannerBlockedTimes').replaceChildren();p.blockedTimes.forEach(addBlock);
     }
     function signature() {
       const context = getContext();
@@ -62,8 +72,10 @@ window.PlannerAssistant = {
     async function interpret() {
       if (aiBusy || generating) return;
       const text = $('#plannerPrompt').value.trim();
-      if (!text || text.length > 1000) { status('Enter a request of up to 1,000 characters.'); $('#plannerPrompt').focus(); return; }
+      if (!text || text.length > 2000) { status('Enter a request of up to 2,000 characters.'); $('#plannerPrompt').focus(); return; }
       if (!bridge.hasGoogleIdentity?.()) { status('Sign in with Google in Settings to use AI. You can edit the preferences below without signing in.'); return; }
+      const previous=$('#refinePlannerPreferences').checked?preferences():undefined;
+      if(previous&&P.validate(previous)){status(P.validate(previous));return;}
       invalidate('Interpreting your request. Your current timetable will stay in place.');
       const token = revision, userId = bridge.getUser()?.id;
       requestController = new AbortController();
@@ -71,7 +83,7 @@ window.PlannerAssistant = {
       aiBusy = true;
       updateButtons();
       status('Reading your preferences…');
-      const timer = setTimeout(() => controller.abort(), 45000);
+      const timer = setTimeout(() => controller.abort(), 62000);
       try {
         const session = await bridge.getClient()?.auth.getSession();
         if (controller.signal.aborted || token !== revision) return;
@@ -80,7 +92,7 @@ window.PlannerAssistant = {
         const response = await fetch('/api/plan-preferences', {
           method: 'POST', signal: controller.signal,
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-          body: JSON.stringify({ text })
+          body: JSON.stringify({ text, previous })
         });
         let result;
         try { result = await response.json(); } catch { throw Error('AI is unavailable here. You can edit preferences manually.'); }
@@ -88,6 +100,7 @@ window.PlannerAssistant = {
         if (!response.ok) throw Error(result.error || 'AI could not interpret this request. Edit the preferences manually.');
         if (P.validateResult({ preferences: result.preferences, clarifications: result.clarifications, unsupported: result.unsupported })) throw Error('AI returned invalid preferences. Your existing preferences were kept.');
         hydrate(result.preferences);
+        $('#refinePlannerPreferences').checked=true;
         renderNotes(result);
         reviewNeeded = true;
         $('#plannerAiReview').hidden = false;
@@ -148,7 +161,9 @@ window.PlannerAssistant = {
       } catch { $('#planSummary').textContent = 'The timetable search could not finish. Your current classes were kept. Please try again.'; }
       finally { generating = false; updateButtons(); }
     }
-    form.addEventListener('submit', event => { event.preventDefault(); generate(); });
+    $('#addPlannerBlock').addEventListener('click',()=>{if($('#plannerBlockedTimes').children.length>=21)return;addBlock();invalidate();});
+    $('#plannerBlockedTimes').addEventListener('click',event=>{const button=event.target.closest('[data-remove-block]');if(button){button.closest('.planner-block-row').remove();invalidate();}});
+    form.addEventListener('submit' , event => { event.preventDefault(); generate(); });
     $('#interpretPreferences').addEventListener('click', interpret);
     $('#generatePlans').addEventListener('click', generate);
     $('#cancelPlannerWork').addEventListener('click', () => { invalidate('Search stopped. Your current timetable was kept.'); status('Stopped. If AI had already started, the request may have used one shared allowance.'); });
@@ -161,7 +176,7 @@ window.PlannerAssistant = {
       if (event.target.closest('#plannerRuleFields')) { invalidate(); status('Preferences updated. Generate options when ready.'); }
     });
     $('#plannerPrompt').addEventListener('input', () => {
-      $('#plannerPromptCount').textContent = `${$('#plannerPrompt').value.length}/1,000`;
+      $('#plannerPromptCount').textContent = `${$('#plannerPrompt').value.length}/2,000`;
       invalidate();
       status('Text changes are applied only when you choose Interpret preferences. Manual rules remain available below.');
     });
@@ -183,3 +198,4 @@ window.PlannerAssistant = {
     return { invalidate, hydrate };
   }
 };
+

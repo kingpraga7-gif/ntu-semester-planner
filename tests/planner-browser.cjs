@@ -47,11 +47,11 @@ const server = http.createServer(async (req, res) => {
       window.plannerBridge.getClient = () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 'test-only-token' } } }) }, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }) });
     });
     let requests = 0, responseMode = 'ok', release;
-    const interpreted = { preferences: { ...P.defaults(), allowedDays: P.days.filter(day => day !== 'Tuesday'), daysRequired: true, tutorialOrder: 'same-week', tutorialRequired: true }, clarifications: ['Tutorials will follow all lectures in the same Monday–Sunday week.'], unsupported: ['A lunch break cannot be enforced in this version.'], remainingToday: 1, remainingMonth: 9 };
+    const interpreted = { preferences: { ...P.defaults(), allowedDays: P.days.filter(day => day !== 'Tuesday'), daysRequired: true, tutorialOrder: 'same-week', tutorialRequired: true }, clarifications: ['Tutorials will follow all lectures in the same Monday–Sunday week.'], unsupported: ['Exact walking travel time cannot be enforced.'], remainingToday: 1, remainingMonth: 9 };
     await context.route('**/api/plan-preferences', async route => {
       requests++;
       assert.equal(route.request().headers().authorization, 'Bearer test-only-token');
-      assert.deepEqual(Object.keys(route.request().postDataJSON()), ['text']);
+      assert.ok(Object.keys(route.request().postDataJSON()).every(key=>['text','previous'].includes(key)));
       if (responseMode === 'wait') await new Promise(resolve => { release = resolve; });
       const body = responseMode === 'quota' ? { error: 'Your shared AI allowance is used up.' } : interpreted;
       try { await route.fulfill({ status: responseMode === 'quota' ? 429 : 200, contentType: 'application/json', body: JSON.stringify(body) }); } catch {}
@@ -60,7 +60,7 @@ const server = http.createServer(async (req, res) => {
     await page.waitForFunction(() => document.querySelector('#plannerAiStatus').textContent.includes('ready to review')).catch(async error => { console.error({ status: await page.locator('#plannerAiStatus').innerText(), requests, errors }); throw error; });
     assert.equal(await page.locator('#plannerPreferences [name="allowedDays"][value="Tuesday"]').isChecked(), false);
     assert.equal(await page.locator('#plannerPreferences [name="tutorialOrder"]').inputValue(), 'same-week');
-    assert.match(await page.locator('#plannerAiNotes').innerText(), /lunch break/);
+    assert.match(await page.locator('#plannerAiNotes').innerText(), /walking travel time/);
     await page.locator('#generatePlans').click();
     assert.equal(await page.locator('.plan-card').count(), 0);
     assert.match(await page.locator('#plannerAiStatus').innerText(), /confirm/);
@@ -84,8 +84,8 @@ const server = http.createServer(async (req, res) => {
     const state = await page.evaluate(() => window.plannerBridge.getState());
     assert.ok(state.items.some(item => item.id === 'keep-task'));
     assert.ok(!state.items.some(item => item.id === 'replace-class'));
-    assert.equal(state.items.filter(item => item.type === 'class').length, 3);
-    assert.ok(state.items.filter(item => item.type === 'class').every(item => item.index === '10009' && item.catalogueId === '2026-s2-ntumods'));
+    assert.equal(state.items.filter(item => item.type === 'class').length, 4);
+    assert.ok(state.items.filter(item => item.type === 'class').every(item => item.index === '10009' && item.catalogueId === '2026-s2-full-time'));
     // Required impossible time is explained, then flexible time returns actual trade-offs.
     await page.locator('#useManualPreferences').click();
     await page.locator('#plannerPreferences [name="earliest"]').fill('19:00');

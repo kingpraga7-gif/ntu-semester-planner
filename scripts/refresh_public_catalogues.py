@@ -41,6 +41,11 @@ def refresh(year, output):
                                 academicYearStart=year, semester=semester, studyMode=mode,
                                 path=f'data/{filename}', moduleCount=len(catalogue['modules']),
                                 retrievedAt=catalogue['meta']['retrievedAt']))
+    existing = output / 'catalogues.json'
+    if existing.exists():
+        previous = json.loads(existing.read_text(encoding='utf-8'))
+        refreshed = {entry['id'] for entry in entries}
+        entries.extend(entry for entry in previous.get('catalogues',[]) if entry.get('id') not in refreshed)
     manifest = dict(checkedAt=datetime.now(timezone.utc).isoformat(), sourceUrl=SOURCE_PAGE,
                     defaultCatalogue=entries[0]['id'], catalogues=entries)
     output.mkdir(parents=True, exist_ok=True)
@@ -60,3 +65,4 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, default=Path(__file__).resolve().parents[1] / 'data')
     args = parser.parse_args()
     print(json.dumps(refresh(args.academic_year, args.output), indent=2))
+

@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="calendar-colors.css?v=26" />
   <link rel="stylesheet" href="item-form.css?v=26" />
   <link rel="stylesheet" href="academic-platform.css?v=42" />
-  <link rel="stylesheet" href="academic-platform-overrides.css?v=48" />
+  <link rel="stylesheet" href="academic-platform-overrides.css?v=49" />
   <link rel="stylesheet" href="app-tour.css?v=34" />
   <title>NTU Semester Planner</title>
 </head>
@@ -120,7 +120,7 @@
       <section id="modulesView" class="view">
         <div class="section-title"><div><p class="kicker">PUBLIC NTU CATALOGUE PILOT</p><h2>Explore modules</h2></div><span id="moduleDataFreshness" class="source-badge">Loading source…</span></div>
         <div class="panel catalogue-controls"><label>Semester and study mode<select id="catalogueSelect" aria-describedby="catalogueStatus" disabled><option>Loading catalogues…</option></select></label><p id="catalogueStatus" class="fine-print" role="status">Checking published NTU catalogues…</p></div>
-        <div class="panel module-toolbar"><label class="module-search">Search by code or title<input id="moduleSearch" type="search" autocomplete="off" placeholder="Try AB1501 or computing" /></label><div id="moduleScope" class="segmented scope-tabs"><button class="active" type="button" data-module-scope="relevant">Relevant to me</button><button type="button" data-module-scope="all">All modules</button><button type="button" data-module-scope="selected">My semester</button></div></div>
+        <div class="panel module-toolbar"><label class="module-search">Search by code or title<input id="moduleSearch" type="search" autocomplete="off" placeholder="Try AB1501 or computing" /></label><div id="moduleScope" class="segmented scope-tabs"><button class="active" type="button" data-module-scope="relevant">Relevant to me</button><button type="button" data-module-scope="all">All modules</button><button type="button" data-module-scope="selected">My semester</button><button type="button" data-module-scope="personal">My degree modules</button></div></div>
         <div class="catalogue-note"><b>Source-aware catalogue.</b><span>Eligibility is a recommendation until curriculum rules are verified with NTU. Registration and vacancies remain in STARS.</span></div>
         <div id="moduleResults" class="module-results"></div><div class="module-pagination"><span id="moduleResultCount" class="fine-print" role="status"></span><button id="showMoreModules" class="secondary" type="button" hidden>Show 90 more modules</button></div>
       </section>
@@ -130,10 +130,10 @@
         <section class="panel planner-ai-panel" aria-labelledby="plannerAiHeading">
           <div class="planner-ai-intro"><span class="planner-step">1</span><div><h3 id="plannerAiHeading">Describe your ideal week</h3><p>Tell us what matters. Review the preferences, then compare real class indexes.</p></div></div>
           <label for="plannerPrompt">What would you like your timetable to look like?</label>
-          <textarea id="plannerPrompt" maxlength="1000" rows="3" placeholder="Only Monday, Wednesday and Friday. No classes before 10 am. I'd prefer tutorials after lectures in the same week." aria-describedby="plannerAiPrivacy plannerPromptCount"></textarea>
-          <div class="planner-prompt-footer"><div class="planner-examples"><button type="button" data-planner-example="Only Monday, Wednesday and Friday. No classes before 10 am.">Three-day week</button><button type="button" data-planner-example="Keep Tuesday free. Prefer tutorials after lectures in the same week, with short gaps between classes.">A day to recharge</button></div><small id="plannerPromptCount">0/1,000</small></div>
-          <p id="plannerAiPrivacy" class="fine-print">Interpret preferences sends only this text to OpenAI and uses one allowance shared with photo imports. Attempts may count even if AI fails. Editing rules and generating timetables are free of AI charges. Avoid including personal details.</p>
-          <div class="button-row"><button id="interpretPreferences" class="primary" type="button">Interpret preferences</button><button id="useManualPreferences" class="secondary" type="button">Use manual preferences</button></div>
+          <textarea id="plannerPrompt" maxlength="2000" rows="4" placeholder="Only Monday, Wednesday and Friday. No classes before 10 am. I'd prefer tutorials after lectures in the same week." aria-describedby="plannerAiPrivacy plannerPromptCount"></textarea>
+          <div class="planner-prompt-footer"><div class="planner-examples"><button type="button" data-planner-example="Only Monday, Wednesday and Friday. No classes before 10 am.">Three-day week</button><button type="button" data-planner-example="Keep Tuesday free. Prefer tutorials after lectures in the same week, with short gaps between classes.">A day to recharge</button></div><small id="plannerPromptCount">0/2,000</small></div>
+          <p id="plannerAiPrivacy" class="fine-print">Interpret preferences sends this text and, if selected, your current timetable rules to OpenAI and uses one allowance shared with photo imports. Attempts may count even if AI fails. Editing rules and generating timetables are free of AI charges. Avoid including personal details.</p>
+          <label class="check-line"><input type="checkbox" id="refinePlannerPreferences" /> Refine my current rules instead of starting over</label><div class="button-row"><button id="interpretPreferences" class="primary" type="button">Interpret preferences</button><button id="useManualPreferences" class="secondary" type="button">Use manual preferences</button></div>
           <p id="plannerAiStatus" class="planner-ai-status" role="status" aria-live="polite">AI is optional. You can set all preferences yourself below.</p>
           <div id="plannerAiNotes" class="planner-ai-notes" hidden></div>
         </section>
@@ -155,9 +155,13 @@
               <label>Tutorials after lectures<select name="tutorialOrder" aria-describedby="tutorialOrderHelp"><option value="none">No preference</option><option value="same-week">After all lectures in the same week</option><option value="same-day">After lectures on the same day</option></select></label>
               <p id="tutorialOrderHelp" class="fine-print">Within each module, in teaching weeks containing both. A week runs Monday–Sunday. Same-day needs a lecture on that day. This checks the timetable, not lesson content.</p>
               <label class="check-line"><input name="tutorialRequired" type="checkbox" /> Tutorial order is required</label>
+              <fieldset><legend>Specific times to keep free</legend><div id="plannerBlockedTimes"></div><button class="secondary" type="button" id="addPlannerBlock">＋ Add blocked time</button><p class="fine-print">Use this for work, CCAs, appointments or a free afternoon.</p></fieldset>
+              <fieldset><legend>Lunch break on class days</legend><div class="form-row"><label>Window starts<input name="lunchStart" type="time" /></label><label>Window ends<input name="lunchEnd" type="time" /></label></div><label>Uninterrupted minutes<input name="lunchMinutes" type="number" min="5" max="180" placeholder="No preference" /></label><label class="check-line"><input name="lunchRequired" type="checkbox" /> Lunch break is required</label></fieldset>
+              <label>Minimum break between classes (minutes)<input name="minBreak" type="number" min="0" max="180" placeholder="No preference" /></label><label class="check-line"><input name="breakRequired" type="checkbox" /> Minimum break is required</label>
+              <label>What matters most?<select name="priority"><option value="balanced">Balanced</option><option value="fewer-days">Fewer days on campus</option><option value="late-start">Later starts</option><option value="early-finish">Earlier finishes</option><option value="compact">Shorter gaps</option></select></label>
               <label class="check-line"><input name="compact" type="checkbox" checked /> Prefer shorter gaps between classes</label>
             </fieldset>
-            <p class="fine-print">Class clashes are always rejected. Exam clashes, vacancies, travel time and personal events need a separate check. Up to 12 modules per search.</p>
+            <p class="fine-print">Class clashes are always rejected. Exam clashes, vacancies, actual travel routes and personal events need a separate check. Up to 12 modules per search.</p>
             <label id="plannerAiReview" class="check-line planner-ai-review" hidden><input id="confirmPlannerPreferences" type="checkbox" /> I've reviewed these rules, resolved the assumptions, and understand any unsupported requests won't be applied.</label>
             <button id="comparePlans" class="primary" type="submit">3 · Compare timetables</button>
           </form>
@@ -275,15 +279,16 @@
   <dialog id="consentDialog" class="academic-dialog consent-dialog"><form id="consentForm"><div class="dialog-head"><div><p class="kicker">BEFORE CLOUD SIGN-UP</p><h2>Your data, your choice</h2></div></div><p>Cloud accounts store your planner and academic profile so they can sync across devices. You can use the planner locally without an account.</p><div class="consent-summary"><article><b>We store</b><span>Email account, planner entries, academic profile, consent record and sync activity.</span></article><article><b>We do not need</b><span>Your NTU password. Never enter it into this app.</span></article><article><b>The owner normally sees</b><span>Account health and aggregate activity—not private planner content.</span></article></div><label class="check-line"><input name="privacy" type="checkbox" required /> I have read the privacy summary and consent to cloud storage for the stated purposes.</label><label class="check-line"><input name="accuracy" type="checkbox" required /> I understand this is a planning aid and official NTU systems remain the source of truth.</label><label class="check-line optional"><input name="analytics" type="checkbox" /> I optionally allow de-identified product analytics to improve the app.</label><div class="dialog-actions"><button id="declineConsent" class="secondary" type="button">Continue locally</button><span></span><button class="primary" type="submit">Agree and continue</button></div><p class="fine-print">Consent version 1.0 · You can withdraw optional analytics or delete cloud data later.</p></form></dialog>
   <div id="toast" role="status"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="venue-data.js?v=42" defer></script>
-  <script src="venue-guide.js?v=42" defer></script>
-  <script src="academic-records.js?v=48" defer></script>
-  <script src="app.js?v=48" defer></script>
+  <script src="venue-official.js?v=49" defer></script>
+  <script src="venue-data.js?v=49" defer></script>
+  <script src="venue-guide.js?v=49" defer></script>
+  <script src="academic-records.js?v=49" defer></script>
+  <script src="app.js?v=49" defer></script>
   <script src="app-tour.js?v=42" defer></script>
-  <script src="planner-preferences.js?v=45" defer></script>
-  <script src="planner-engine.js?v=45" defer></script>
-  <script src="planner-assistant.js?v=45" defer></script>
-  <script src="academic-platform.js?v=48" defer></script>
+  <script src="planner-preferences.js?v=49" defer></script>
+  <script src="planner-engine.js?v=49" defer></script>
+  <script src="planner-assistant.js?v=49" defer></script>
+  <script src="academic-platform.js?v=49" defer></script>
 </body>
 </html>
 

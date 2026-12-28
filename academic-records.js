@@ -82,6 +82,20 @@
     const declared=record.total!==null&&record.total!==undefined&&record.total!==''&&Number.isFinite(Number(record.total))&&Number(record.total)>=0&&Number(record.total)<=60?Number(record.total):null;
     return {modules,detailed,unknown,declared,total:declared??detailed,difference:declared===null?null:declared-detailed};
   }
+  // Private user records supplement discovery only; they never create public class indexes.
+  function personalModules(area={},classes=[],term=''){
+    const map=new Map();
+    function add(row,key){const code=moduleCode(row.module);if(!/^[A-Z]{1,5}[0-9][A-Z0-9]{2,8}$/.test(code))return;
+      const old=map.get(code)||{code,title:code,au:null,indexes:[],personal:true,terms:[]};
+      if(row.title&&row.title!==code)old.title=String(row.title).split(' · ')[0];
+      if(validAu(row.au))old.au=Number(row.au);
+      if(key&&!old.terms.includes(key))old.terms.push(key);map.set(code,old);
+    }
+    for(const t of area.completedTerms||[])for(const row of t.modules||[])add(row,t.termKey||t.label);
+    for(const [key,record] of Object.entries(area.registrations||{}))for(const row of record.modules||[])add(row,key);
+    for(const row of registrationSummary(classes,area.registrations?.[term]).modules)add(row,term);
+    return [...map.values()].sort((a,b)=>a.code.localeCompare(b.code));
+  }
   const degreeScopes=['first','second','both','neither','unassigned'];
   const scopeOf=row=>degreeScopes.includes(row?.degreeScope)?row.degreeScope:'unassigned';
   function degreeNames(profile={}){
@@ -159,5 +173,5 @@
     }
     return [...rows.values()];
   }
-  return {points,grades,today,termKey,termLabel,termDates,forStart,changeTerm,rollover,validateRows,stats,cumulative,parseReport,moduleCode,validAu,registrationSummary,degreeScopes,scopeOf,degreeNames,degreeStats,degreeCumulative,validGpa,mergeDegreeResults};
+  return {points,grades,today,termKey,termLabel,termDates,forStart,changeTerm,rollover,validateRows,stats,cumulative,parseReport,moduleCode,validAu,registrationSummary,personalModules,degreeScopes,scopeOf,degreeNames,degreeStats,degreeCumulative,validGpa,mergeDegreeResults};
 });

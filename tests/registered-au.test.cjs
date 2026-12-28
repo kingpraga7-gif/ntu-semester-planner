@@ -62,3 +62,5 @@ test('six 3-AU courses plus two unlisted 2-AU courses reconcile 18 to 22',()=>{
  const corrected=R.registrationSummary(rows,{modules:[{module:'SC1002',au:2},{module:'SC1006',au:2}]},catalog);
  assert.equal(corrected.total,22);assert.equal(corrected.unknown,0);assert.equal(corrected.modules.length,8);
 });
+
+test('private degree modules discover new codes without creating indexes or duplicating records',()=>{const result=R.personalModules({completedTerms:[{label:'Y1 S1',modules:[{module:'ST1002',title:'New course',au:2,grade:'A'}]}],registrations:{'2026-s2':{modules:[{module:'ST1002',title:'New course',au:2},{module:'SC1002',au:2}]}}},[{type:'class',module:'ST1002',title:'New course · LAB'}],'2026-s2');assert.equal(result.length,2);const m=result.find(m=>m.code==='ST1002');assert.equal(m.au,2);assert.equal(m.indexes.length,0);assert.equal(m.grade,undefined);assert.equal(m.terms.length,2);});

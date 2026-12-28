@@ -34,9 +34,9 @@ test('uses server key and existing model, validates user, consumes shared quota 
   assert.match(calls[1].url, /consume_ai_timetable_quota$/);
   const payload = JSON.parse(calls[2].options.body);
   assert.equal(payload.model, 'gpt-5.6-luna'); assert.equal(payload.store, false);
-  assert.equal(payload.text.format.strict, true); assert.equal(payload.max_output_tokens, 1800);
+  assert.equal(payload.text.format.strict, true); assert.equal(payload.max_output_tokens, 5000);
   assert.equal(calls[2].options.headers.Authorization, 'Bearer test-key-not-real');
-  assert.equal(payload.input[0].content[0].text, 'Keep Tuesday free.');
+  assert.equal(JSON.parse(payload.input[0].content[0].text).request, 'Keep Tuesday free.'); assert.equal(payload.reasoning.effort, 'medium');
   assert.equal(JSON.stringify(result.body).includes('test-key'), false);
   assert.equal(result.headers['Cache-Control'], 'no-store');
 });
@@ -44,7 +44,7 @@ test('rejects bad input, unauthenticated requests and disabled AI before spendin
   const calls = setup();
   assert.equal((await invoke({ method: 'GET' })).statusCode, 405);
   assert.equal((await invoke({ headers: {} })).statusCode, 401);
-  for (const body of ['{', { text: 'x'.repeat(1001) }, { text: '' }, { text: 'hi', model: 'expensive-model' }]) assert.equal((await invoke({ body })).statusCode, 400);
+  for (const body of ['{', { text: 'x'.repeat(2001) }, { text: '' }, { text: 'hi', model: 'expensive-model' }]) assert.equal((await invoke({ body })).statusCode, 400);
   process.env.AI_PLANNER_ENABLED = 'false'; assert.equal((await invoke()).statusCode, 503);
   assert.equal(calls.length, 0);
 });
@@ -79,3 +79,6 @@ test('handles network failures and missing configuration without revealing crede
   const res = await invoke(); assert.equal(res.statusCode, 503); assert.equal(JSON.stringify(res.body).includes('secret'), false);
   delete process.env.OPENAI_API_KEY; assert.equal((await invoke()).statusCode, 503);
 });
+
+
+test('refinement sends only validated previous rules and preserves quota boundary',async()=>{const calls=setup();const previous=P.defaults({priority:'fewer-days'});const res=await invoke({body:{text:'Except Fridays after lunch',previous}});assert.equal(res.statusCode,200);assert.deepEqual(JSON.parse(JSON.parse(calls[2].options.body).input[0].content[0].text).previousRules,previous);assert.equal((await invoke({body:{text:'hello',previous:{bad:true}}})).statusCode,400);});

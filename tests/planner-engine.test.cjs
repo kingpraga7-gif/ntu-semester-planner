@@ -71,7 +71,7 @@ test('bounded searches disclose pruning and cancellation produces no partial tim
   const a = mod('A', [session('Monday', '10:00', '11:00')], [session('Tuesday', '10:00', '11:00')]);
   assert.equal((await E.build([a], prefs(), { beamWidth: 1 })).meta.limited, true);
   const capped = await E.build([a], prefs(), { maxEvaluated: 1 });
-  assert.equal(capped.meta.limited, true); assert.equal(capped.plans.length, 0);
+  assert.equal(capped.meta.limited, true); assert.equal(capped.plans.length, 1); assert.equal(capped.plans[0].chosen.length,1);
   const cancelled = await E.build([a], prefs(), { cancelled: () => true });
   assert.equal(cancelled.meta.cancelled, true); assert.equal(cancelled.plans.length, 0);
 });
@@ -85,4 +85,20 @@ test('manual and AI validation reject malformed rules and migrate legacy free-da
   assert.ok(P.validateResult({ preferences: prefs(), clarifications: [], unsupported: '<script>' }));
   assert.equal(P.defaults({ freeDay: 'Tuesday' }).allowedDays.includes('Tuesday'), false);
   assert.equal(P.validate(prefs()), '');
+});
+
+
+test('specific blocked windows, lunch and buffers are enforced across modules',async()=>{
+ const m=mod('A',[session('Friday','14:00','15:00')],[session('Monday','12:00','13:00')],[session('Monday','09:00','10:00')]);
+ const r=await E.build([m],prefs({blockedTimes:[{day:'Friday',start:'13:00',end:'23:59',required:true}],lunchStart:'12:00',lunchEnd:'13:00',lunchMinutes:60,lunchRequired:true}));
+ assert.deepEqual(r.plans.map(p=>p.chosen[0].index),['A-2']);
+ const b=mod('B',[session('Monday','10:05','11:00')],[session('Monday','10:30','11:30')]);
+ const gap=await E.build([mod('C',[session('Monday','09:00','10:00')]),b],prefs({minBreak:20,breakRequired:true}));
+ assert.equal(gap.plans[0].chosen.find(c=>c.module==='B').index,'B-1');
+});
+test('priority ranks later starts and fewer campus days, distinct schedules not duplicate indexes',async()=>{
+ const a=mod('A',[session('Monday','08:00','09:00')],[session('Monday','11:00','12:00')],[session('Monday','11:00','12:00')]);
+ const r=await E.build([a],prefs({priority:'late-start'}));assert.equal(r.plans[0].chosen[0].index,'A-1');assert.equal(r.plans.length,2);
+ const b=mod('B',[session('Tuesday','12:00','13:00')],[session('Monday','13:00','14:00')]);
+ assert.equal((await E.build([a,b],prefs({priority:'fewer-days'}))).plans[0].dayCount,1);
 });

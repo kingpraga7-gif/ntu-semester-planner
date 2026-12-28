@@ -50,16 +50,33 @@
     return [...new Set(problems)];
   }
   function inspect(sessions, p) {
-    const violations = [], required = [];
+    const violations = [], required = []; let severity = 0;
     const outsideDays = [...new Set(sessions.filter(s => !p.allowedDays.includes(s.day)).map(s => s.day))];
     const outsideHours = sessions.some(s => (p.earliest && s.startMinute < minutes(p.earliest)) || (p.latest && s.endMinute > minutes(p.latest)));
     const dayCount = new Set(sessions.map(s => s.day)).size;
-    const add = (message, hard) => { violations.push(message); if (hard) required.push(message); };
-    if (outsideDays.length) add(`Classes fall on ${outsideDays.join(', ')} outside your chosen days.`, p.daysRequired);
-    if (outsideHours) add('Some classes fall outside your preferred hours.', p.hoursRequired);
-    if (p.maxDays && dayCount > p.maxDays) add(`Uses ${dayCount} class days, above your target of ${p.maxDays}.`, p.maxDaysRequired);
+    const add = (message, hard, amount=60) => { violations.push(message); severity += 100 + amount; if (hard) required.push(message); };
+    if (outsideDays.length) add(`Classes fall on ${outsideDays.join(', ')} outside your chosen days.`, p.daysRequired, outsideDays.length*240);
+    if (outsideHours) add('Some classes fall outside your preferred hours.', p.hoursRequired, sessions.reduce((sum,s)=>sum+(p.earliest?Math.max(0,minutes(p.earliest)-s.startMinute):0)+(p.latest?Math.max(0,s.endMinute-minutes(p.latest)):0),0));
+    if (p.maxDays && dayCount > p.maxDays) add(`Uses ${dayCount} class days, above your target of ${p.maxDays}.`, p.maxDaysRequired, (dayCount-p.maxDays)*240);
     for (const problem of tutorialProblems(sessions, p.tutorialOrder)) add(problem, p.tutorialRequired);
-    return { violations, required, dayCount };
+    for (const block of p.blockedTimes) {
+      const overlap=sessions.filter(s=>s.day===block.day).reduce((total,s)=>total+Math.max(0,Math.min(s.endMinute,minutes(block.end))-Math.max(s.startMinute,minutes(block.start))),0);
+      if(overlap) add(`Classes overlap your blocked ${block.day} ${block.start}–${block.end} (${overlap} minutes across sessions).`,block.required,overlap);
+    }
+    let missedLunch=0, shortBreak=0;
+    if(p.lunchMinutes || p.minBreak) for(let week=0;week<30;week++) for(const day of days) {
+      const sorted=sessions.filter(s=>s.day===day&&(s.weekMask&(1<<week))).sort((a,b)=>a.startMinute-b.startMinute);
+      if(!sorted.length) continue;
+      if(p.lunchMinutes) {
+        const start=minutes(p.lunchStart),end=minutes(p.lunchEnd); let cursor=start, longest=0;
+        for(const s of sorted) { if(s.endMinute<=start||s.startMinute>=end)continue; longest=Math.max(longest,Math.min(s.startMinute,end)-cursor);cursor=Math.max(cursor,Math.min(s.endMinute,end)); }
+        longest=Math.max(longest,end-cursor); if(longest<p.lunchMinutes) missedLunch+=p.lunchMinutes-longest;
+      }
+      if(p.minBreak) for(let i=1;i<sorted.length;i++) shortBreak+=Math.max(0,p.minBreak-(sorted[i].startMinute-sorted[i-1].endMinute));
+    }
+    if(missedLunch) add('Some teaching days lack your requested uninterrupted lunch break.',p.lunchRequired,missedLunch/13);
+    if(shortBreak) add('Some consecutive classes have less than your requested minimum break.',p.breakRequired,shortBreak/13);
+    return { violations, required, dayCount, severity };
   }
   function gapMinutes(sessions) {
     // Average gaps across active teaching weeks, rather than treating alternate weeks as simultaneous.
@@ -76,10 +93,14 @@
     return active ? Math.round(total / active) : 0;
   }
   function score(sessions, p) {
-    const fit = inspect(sessions, p), gaps = p.compact ? gapMinutes(sessions) : 0;
-    return { ...fit, gapMinutes: gaps, penalty: fit.violations.length * 10000 + (p.compact ? gaps : 0) };
+    const fit = inspect(sessions, p), gaps = gapMinutes(sessions);
+    const daily = days.map(day=>sessions.filter(s=>s.day===day)).filter(x=>x.length);
+    const avgStart = daily.length?daily.reduce((sum,x)=>sum+Math.min(...x.map(s=>s.startMinute)),0)/daily.length:0;
+    const avgEnd = daily.length?daily.reduce((sum,x)=>sum+Math.max(...x.map(s=>s.endMinute)),0)/daily.length:0;
+    const focus = {'fewer-days':fit.dayCount*400,'late-start':1440-avgStart,'early-finish':avgEnd,compact:gaps*2,balanced:0}[p.priority];
+    return { ...fit, gapMinutes: gaps, penalty: fit.severity * 10 + (p.compact ? gaps : 0) + focus };
   }
-  const rank = (a, b) => a.violations.length - b.violations.length || a.gapMinutes - b.gapMinutes;
+  const rank = (a, b) => a.penalty - b.penalty || a.gapMinutes - b.gapMinutes;
   async function build(modules, p, options = {}) {
     const meta = { evaluated: 0, limited: false, cancelled: false, issues: [], warnings: [], moduleCount: modules.length };
     const result = plans => ({ plans, meta });
@@ -87,7 +108,7 @@
     if (invalid) { meta.issues.push(invalid); return result([]); }
     if (!modules.length || modules.length > 12 || modules.some(m => !m?.code) || new Set(modules.map(m => m.code)).size !== modules.length) { meta.issues.push('Choose between 1 and 12 distinct, available modules.'); return result([]); }
     // Exams are not inferred from class schedules, including when the source has no exam data.
-    meta.warnings.push('Exam clashes, seat availability, travel time and personal calendar events are not checked.');
+    meta.warnings.push('Exam clashes, seat availability, actual travel routes and personal calendar events are not checked.');
     const ordered = modules.map(module => {
       let incomplete = 0, internalClashes = 0;
       const usable = (module.indexes || []).flatMap(index => {
@@ -103,14 +124,18 @@
       return { module, candidates };
     }).sort((a, b) => a.candidates.length - b.candidates.length);
     if (meta.issues.length) return result([]);
-    const maxEvaluated = options.maxEvaluated || 150000, beamWidth = options.beamWidth || 400;
+    const maxEvaluated = options.maxEvaluated || 300000, beamWidth = options.beamWidth || 600;
     let beam = [{ chosen: [], sessions: [], penalty: 0, violations: [] }];
-    for (const entry of ordered) {
+    for (const [level,entry] of ordered.entries()) {
       let next = [];
-      for (const partial of beam) {
+      // Reserve work for every remaining module instead of spending the entire budget on an early layer.
+      const budget=Math.max(1,Math.floor((maxEvaluated-meta.evaluated)/(ordered.length-level)));
+      const partialLimit=Math.max(1,Math.floor(budget/entry.candidates.length));
+      if(beam.length>partialLimit)meta.limited=true;
+      search: for (const partial of beam.slice(0,partialLimit)) {
         for (const candidate of entry.candidates) {
           if (options.cancelled?.()) { meta.cancelled = true; return result([]); }
-          if (meta.evaluated >= maxEvaluated) { meta.limited = true; meta.issues.push('The search reached its limit. Try fewer modules or more specific required preferences.'); return result([]); }
+          if (meta.evaluated >= maxEvaluated) { meta.limited = true; break search; }
           meta.evaluated++;
           if (meta.evaluated % 256 === 0) await new Promise(resolve => setTimeout(resolve, 0));
           if (candidate.sessions.some(s => partial.sessions.some(other => clash(s, other)))) continue;
@@ -127,7 +152,10 @@
       beam = next.slice(0, beamWidth);
     }
     // Keep distinct index combinations. Labels describe observed matches, never a fabricated confidence score.
-    return result(beam.sort(rank).slice(0, 3));
+    const ranked=beam.sort(rank), distinct=[], seen=new Set();
+    for(const plan of ranked){const key=plan.sessions.map(s=>[s.day,s.start,s.end,s.weeks].join('|')).sort().join(';');if(!seen.has(key)){seen.add(key);distinct.push(plan);}if(distinct.length===3)break;}
+    return result(distinct);
   }
   return { build, weeksMask, prepareSession, clash, inspect, tutorialProblems };
 });
+

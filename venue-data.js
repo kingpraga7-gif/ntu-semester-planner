@@ -119,5 +119,15 @@
   add('Research Techno Plaza','RTP 02-11B','Research Techno Plaza, Level 2, Room 11B',null,{aliases:['RTP02-11B','RTP-02-11B'],verified:false,note:'The official NTU directions confirm the Research Techno Plaza building, but the exact Room 11B entrance still needs an on-site photo or current directory confirmation.',mapQuery:'Research Techno Plaza, Nanyang Technological University, Singapore',source:'NTU Research Techno Plaza directions; exact room pending verification',sourceUrl:'https://www.ntu.edu.sg/ortds/contact-us/directions'});
   add('Online','ONLINE','Online class - no campus room',null,{aliases:['VIRTUAL'],mapQuery:'',source:'Timetable venue'});
 
+  const official=window.NTU_OFFICIAL_VENUES;
+  const codeKey=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  for(const room of official?.rooms||[]){
+    const first=room.facility.split(/[ (]/)[0],aliases=[room.facility,...(/^(?:[A-Z]+(?:-[A-Z]+)*\+?\d+[A-Z]?|[A-Z]+-[A-Z]+)$/i.test(first)?[first]:[]),...[...room.facility.matchAll(/\(([^)]+)\)/g)].map(x=>x[1]).filter(x=>/^[A-Z0-9+.-]+$/i.test(x))];
+    const keys=new Set(aliases.map(codeKey)),matched=venues.find(v=>keys.has(codeKey(v.facility))||v.aliases.some(a=>keys.has(codeKey(a))));
+    const area=/THE HIVE/i.test(room.address)?'The Hive':room.area==='Sci Building'?'WKWSCI':room.area;
+    if(matched){matched.address=room.address;matched.capacity=room.capacity;matched.verified=true;matched.aliases=[...new Set([...matched.aliases,...aliases])];matched.source='NTU Facilities Booking System · '+official.retrievedAt.slice(0,10);matched.sourceUrl=official.sourceUrl;}
+    else add(area,room.facility,room.address,room.capacity,{aliases,source:'NTU Facilities Booking System · '+official.retrievedAt.slice(0,10),sourceUrl:official.sourceUrl});
+  }
   window.NTU_VENUES=venues;
 })();
+
