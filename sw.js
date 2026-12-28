@@ -1,7 +1,7 @@
-const CACHE = 'ntu-planner-v49-personal-planner';
+const CACHE = 'ntu-planner-v50-smart-inbox';
 const ASSETS = [
-  './?release=49',
-  'index.html?v=49',
+  './?release=50',
+  'index.html?v=50',
   'styles.css?v=26',
   'calendar-fixes.css?v=26',
   'photo-import.css?v=34',
@@ -32,9 +32,12 @@ const ASSETS = [
   'venue-official.js?v=49',
   'venue-data.js?v=49',
   'venue-guide.js?v=49',
-  'app.js?v=49',
+  'app.js?v=50',
   'academic-records.js?v=49',
   'manifest.webmanifest?v=42',
+  'inbox.css?v=50',
+  'inbox-core.js?v=50',
+  'inbox.js?v=50',
   'icon.svg?v=26',
   'assets/registration-upload-guide-v1.png',
 ];
@@ -54,7 +57,7 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const { request } = event;
-  if (new URL(request.url).pathname.startsWith('/api/')) return;
+  if (new URL(request.url).pathname.startsWith('/api/') || new URL(request.url).pathname.startsWith('/outlook-callback')) return;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
   event.respondWith(
@@ -64,7 +67,7 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(cache => cache.put(request, copy));
         return response;
       })
-      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=49') || caches.match('index.html?v=49')))
+      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=50') || caches.match('index.html?v=50')))
   );
 });
 
