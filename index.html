@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="academic-platform.css?v=42" />
   <link rel="stylesheet" href="academic-platform-overrides.css?v=49" />
   <link rel="stylesheet" href="app-tour.css?v=34" />
-  <link rel="stylesheet" href="inbox.css?v=50" />
+  <link rel="stylesheet" href="inbox.css?v=51" />
   <title>NTU Semester Planner</title>
 </head>
 <body>
@@ -194,16 +194,16 @@
       <section id="locationsView" class="view"><div class="section-title locations-title"><div><p class="kicker">FIND YOUR CLASS</p><h2>Campus locations</h2></div><span id="venueMatchSummary" class="match-summary"></span></div><div class="location-search panel"><label for="venueSearch">Search a room, building or code</label><div class="location-search-row"><input id="venueSearch" type="search" autocomplete="off" placeholder="Try LT19, LHS-TR+38, The Arc or S4-CL4"/><button id="clearVenueSearch" class="secondary" type="button">Clear</button></div><div id="venueQuickFilters" class="venue-filters"><button class="active" data-venue-filter="all">All</button><button data-venue-filter="my">My classes</button><button data-venue-filter="North Spine">North</button><button data-venue-filter="South Spine">South</button><button data-venue-filter="The Hive">The Hive</button><button data-venue-filter="The Arc">The Arc</button><button data-venue-filter="NBS">NBS</button><button data-venue-filter="SCSE">SCSE</button></div></div><div id="venueResults" class="venue-results" aria-live="polite"></div><p class="venue-source-note">Room codes and addresses are matched from NTU facilities information. Always follow current campus signs if they differ.</p></section>
 
       <section id="inboxView" class="view">
-        <div class="section-title"><div><h2>Smart inbox</h2><p class="fine-print">University emails, opportunities and deadlines in one place.</p></div><span id="inboxConnection" class="source-badge">Not connected</span></div>
-        <section class="panel inbox-connect"><div><h3>Connect NTU Outlook</h3><p class="fine-print">Read-only pilot for the owner account. Microsoft handles sign-in. Up to 200 recent Inbox previews are held in this tab, not saved to cloud or disk. Reconnect after closing or refreshing the page.</p></div>
-          <label class="check-line"><input id="inboxReadConsent" type="checkbox" /> I agree to read my NTU Inbox previews in this tab.</label>
+        <div class="section-title"><div><h2>Smart inbox</h2><p class="fine-print">University email subjects, organized by category.</p></div><span id="inboxConnection" class="source-badge">Not connected</span></div>
+        <section class="panel inbox-connect"><div><h3>Connect NTU Outlook</h3><p class="fine-print">Read-only pilot for the owner account. Microsoft handles sign-in. No email bodies, previews or attachments are retrieved. Up to 200 recent Inbox subject lines are held in this tab, not saved to cloud or disk. Reconnect after closing or refreshing the page.</p></div>
+          <label class="check-line"><input id="inboxReadConsent" type="checkbox" /> I agree to read my NTU Inbox subject lines in this tab.</label>
           <div class="button-row"><button id="inboxConnect" class="primary" type="button" disabled>Connect Outlook</button><button id="inboxSync" class="secondary" type="button" disabled>Refresh inbox</button><button id="inboxDisconnect" class="secondary" type="button" hidden>Disconnect &amp; clear</button><button id="inboxDemo" class="secondary" type="button">Try sample inbox</button></div>
           <p id="inboxStatus" class="fine-print" role="status" aria-live="polite">Checking pilot availability when you open this view.</p>
           <p class="fine-print">Original emails are never sent, deleted, moved or marked read. <a href="https://myapplications.microsoft.com/" target="_blank" rel="noopener noreferrer">Manage Microsoft app permissions ↗</a></p>
         </section>
         <section class="panel inbox-brief"><div class="panel-head"><div><h3>Daily briefing</h3><p id="inboxScope" class="fine-print"></p></div></div><div id="inboxBrief" class="inbox-metrics"></div><div id="inboxHighlights" class="inbox-highlights"></div></section>
-        <div class="inbox-layout"><aside class="panel inbox-sidebar"><h3>Categories</h3><div id="inboxCategories" class="inbox-categories"></div><details><summary>Your interests</summary><p class="fine-print">Used for local briefing and optional AI relevance.</p><div id="inboxInterests"></div><button type="button" class="secondary" id="inboxSaveInterests" disabled>Save interest categories</button></details></aside>
-          <div class="inbox-content"><section class="panel inbox-analysis-controls"><label>Search loaded emails<input id="inboxQuery" type="search" placeholder="Search subject, sender or preview" /></label><h3>Optional AI analysis</h3><p class="fine-print">Select up to 8 non-confidential opportunity previews. Auto-redaction removes common identifiers, but cannot guarantee anonymity. Direct/private messages and attachments are excluded by default. Only selected subject, redacted preview, received date and interest categories are sent to OpenAI; its standard API monitoring may retain data for up to 30 days. Use only with NTU permission.</p><label class="check-line"><input type="checkbox" id="inboxAiConsent" /> I reviewed the selected previews, confirm they're non-confidential, and consent to sending them for AI analysis.</label><div class="button-row"><button class="primary" id="inboxApplyAI" type="button" disabled>Analyse selected previews</button><span id="inboxSelection" class="fine-print"></span></div></section><div id="inboxMessages" class="inbox-messages"></div></div></div>
+        <div class="inbox-layout"><aside class="panel inbox-sidebar"><h3>Categories</h3><div id="inboxCategories" class="inbox-categories"></div><details><summary>Your interests</summary><p class="fine-print">Used for local briefing and local matching of subject categories.</p><div id="inboxInterests"></div><button type="button" class="secondary" id="inboxSaveInterests" disabled>Save interest categories</button></details></aside>
+          <div class="inbox-content"><section class="panel inbox-analysis-controls"><label>Search loaded emails<input id="inboxQuery" type="search" placeholder="Search subject or category" /></label><h3>Optional AI subject classification</h3><p class="fine-print">Select up to 8 non-confidential subject lines. Only redacted subject text is sent to OpenAI for categorization; no sender, date, body, preview, or attachment is sent. Ambiguous subjects are marked for your review. Auto-redaction cannot guarantee anonymity; standard API monitoring may retain data for up to 30 days. Use only with NTU permission.</p><label class="check-line"><input type="checkbox" id="inboxAiConsent" /> I reviewed the selected subjects, confirm they're non-confidential, and consent to sending them for AI analysis.</label><div class="button-row"><button class="primary" id="inboxApplyAI" type="button" disabled>Analyse selected subjects</button><span id="inboxSelection" class="fine-print"></span></div></section><div id="inboxMessages" class="inbox-messages"></div></div></div>
       </section>
 
       <section id="settingsView" class="view"><div class="section-title"><div><p class="kicker">YOUR PLANNER</p><h2>Settings</h2></div></div><div class="settings-grid">
@@ -299,14 +299,14 @@
   <script src="venue-data.js?v=49" defer></script>
   <script src="venue-guide.js?v=49" defer></script>
   <script src="academic-records.js?v=49" defer></script>
-  <script src="app.js?v=50" defer></script>
+  <script src="app.js?v=51" defer></script>
   <script src="app-tour.js?v=42" defer></script>
   <script src="planner-preferences.js?v=49" defer></script>
   <script src="planner-engine.js?v=49" defer></script>
   <script src="planner-assistant.js?v=49" defer></script>
   <script src="academic-platform.js?v=49" defer></script>
-  <script src="inbox-core.js?v=50" defer></script>
-  <script src="inbox.js?v=50" defer></script>
+  <script src="inbox-core.js?v=51" defer></script>
+  <script src="inbox.js?v=51" defer></script>
 </body>
 </html>
 

@@ -1,7 +1,7 @@
-const CACHE = 'ntu-planner-v50-smart-inbox';
+const CACHE = 'ntu-planner-v51-subject-only';
 const ASSETS = [
-  './?release=50',
-  'index.html?v=50',
+  './?release=51',
+  'index.html?v=51',
   'styles.css?v=26',
   'calendar-fixes.css?v=26',
   'photo-import.css?v=34',
@@ -32,12 +32,12 @@ const ASSETS = [
   'venue-official.js?v=49',
   'venue-data.js?v=49',
   'venue-guide.js?v=49',
-  'app.js?v=50',
+  'app.js?v=51',
   'academic-records.js?v=49',
   'manifest.webmanifest?v=42',
-  'inbox.css?v=50',
-  'inbox-core.js?v=50',
-  'inbox.js?v=50',
+  'inbox.css?v=51',
+  'inbox-core.js?v=51',
+  'inbox.js?v=51',
   'icon.svg?v=26',
   'assets/registration-upload-guide-v1.png',
 ];
@@ -67,7 +67,7 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(cache => cache.put(request, copy));
         return response;
       })
-      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=50') || caches.match('index.html?v=50')))
+      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=51') || caches.match('index.html?v=51')))
   );
 });
 
