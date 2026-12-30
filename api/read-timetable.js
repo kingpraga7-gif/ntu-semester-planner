@@ -83,6 +83,7 @@ Accuracy rules:
 
 module.exports = async function readTimetable(request, response) {
   if (request.method !== 'POST') return send(response, 405, { code: 'METHOD_NOT_ALLOWED', error: 'Use POST' });
+  if (process.env.AI_READER_ENABLED === 'false') return send(response, 503, { code: 'DISABLED', error: 'AI photo reading is temporarily paused.' });
 
   const apiKey = process.env.OPENAI_API_KEY;
   const supabaseUrl = process.env.SUPABASE_URL;
@@ -96,6 +97,7 @@ module.exports = async function readTimetable(request, response) {
 
   let body = request.body;
   if (typeof body === 'string') {
+    if (body.length > MAX_TOTAL_IMAGE_LENGTH + 10000) return send(response, 413, { code: 'IMAGES_TOO_LARGE', error: 'Request is too large' });
     try { body = JSON.parse(body); } catch { return send(response, 400, { code: 'BAD_JSON', error: 'Invalid request' }); }
   }
   const isResults=body?.mode==='results';
@@ -111,7 +113,7 @@ module.exports = async function readTimetable(request, response) {
   }
 
   const authorization = String(request.headers.authorization || '');
-  if (!authorization.startsWith('Bearer ')) {
+  if (!/^Bearer \S+$/.test(authorization)) {
     return send(response, 401, { code: 'SIGN_IN_REQUIRED', error: 'Sign in to use the premium timetable reader' });
   }
 
@@ -119,7 +121,7 @@ module.exports = async function readTimetable(request, response) {
   try {
     const authUrl = supabaseUrl.replace(/\/$/, '') + '/auth/v1/user';
     const authResponse = await fetch(authUrl, {
-      headers: { apikey: supabaseKey, Authorization: authorization }
+      headers: { apikey: supabaseKey, Authorization: authorization }, signal: AbortSignal.timeout(5000)
     });
     authUser = await authResponse.json();
     if (!authResponse.ok) {
@@ -144,7 +146,7 @@ module.exports = async function readTimetable(request, response) {
         Authorization: authorization,
         'Content-Type': 'application/json'
       },
-      body: '{}'
+      body: '{}', signal: AbortSignal.timeout(5000)
     });
     const quotaRows = await quotaResponse.json();
     quota = Array.isArray(quotaRows) ? quotaRows[0] : quotaRows;
@@ -177,7 +179,7 @@ module.exports = async function readTimetable(request, response) {
 
   try {
     const openAIResponse = await fetch('https://api.openai.com/v1/responses', {
-      method: 'POST',
+      method: 'POST', signal: AbortSignal.timeout(45000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json'
