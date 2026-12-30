@@ -385,3 +385,18 @@
 .planner-block-row { padding: .75rem; margin: .5rem 0; border: 1px solid var(--border, #dce2e8); border-radius: .65rem; display:grid; gap:.5rem; }
 #plannerRuleFields > fieldset:not(.planner-days-field) { border:1px solid var(--border, #dce2e8); border-radius:.65rem; padding:.75rem; min-width:0; }
 #plannerRuleFields > fieldset > legend { font-weight:600; padding:0 .35rem; }
+
+/* Consent: real two-column layout, no squeezed text or overlapping sticky controls. */
+#onboardingDialog,#consentDialog{box-sizing:border-box;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overflow-x:hidden}
+#onboardingDialog form,#consentDialog form{box-sizing:border-box;min-height:0;min-width:0;padding:clamp(16px,4vw,26px)}
+#onboardingDialog .onboarding-step{min-width:0;flex:0 0 auto}
+#onboardingDialog .onboarding-welcome-row>p,#onboardingDialog .onboarding-google-gate>div{min-width:0;overflow-wrap:anywhere}
+#onboardingDialog .onboarding-consent-line,#consentDialog .check-line,#photoImportDialog .import-confirm{display:grid!important;grid-template-columns:20px minmax(0,1fr)!important;gap:10px;align-items:start!important;font-size:13px!important;font-weight:500;line-height:1.55;white-space:normal;padding:12px;border-radius:10px;background:#f4f7f5;margin:10px 0;min-width:0}
+#onboardingDialog .onboarding-consent-line input,#consentDialog .check-line input,#photoImportDialog .import-confirm input{width:18px!important;height:18px!important;min-height:0!important;min-width:0!important;padding:0!important;margin:2px 0 0!important;accent-color:#174d3a}
+#onboardingDialog .onboarding-consent-line span,#consentDialog .check-line span,#photoImportDialog .import-confirm span{min-width:0;overflow-wrap:anywhere}
+#onboardingDialog .onboarding-privacy-summary span,#consentDialog .consent-summary span{font-size:13px;line-height:1.5}
+#onboardingDialog .onboarding-actions,#consentDialog .dialog-actions{position:static;flex-wrap:wrap;gap:10px}
+#consentDialog .consent-summary article{grid-template-columns:minmax(0,130px) minmax(0,1fr)}
+@media(max-width:560px){#consentDialog .consent-summary article{grid-template-columns:minmax(0,1fr)}#onboardingDialog h2{font-size:24px}#onboardingDialog .onboarding-actions button,#consentDialog .dialog-actions button{white-space:normal}}
+.import-warnings{padding:12px 14px;margin:12px 0;border:1px solid #e7c893;background:#fff8e9;border-radius:10px;line-height:1.5;font-size:13px;overflow-wrap:anywhere}
+.import-warnings ul{margin:6px 0;padding-left:20px}.import-row-source{grid-column:1/-1;font-size:12px;line-height:1.4;color:#52675e;overflow-wrap:anywhere}.ocr-class-row.needs-review{border-color:#c78c48;background:#fff8ed}
