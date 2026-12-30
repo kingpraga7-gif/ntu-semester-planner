@@ -11,7 +11,7 @@ const server=http.createServer(async(req,res)=>{try{let file=path.resolve(root,'
  await page.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.querySelector('#onboardingDialog').showModal()});
  for(const selector of ['#onboardingDialog','#consentDialog']){
  await page.evaluate(selector=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.querySelector(selector).showModal()},selector);
- if(selector==='#onboardingDialog')await page.locator('.onboarding-privacy-summary summary').click();
+ if(selector==='#onboardingDialog'){assert.equal(await page.locator('.onboarding-google-gate > .google-mark').innerText(),'G');await page.locator('.onboarding-privacy-summary summary').click();}
  const state=await page.locator(selector).evaluate(el=>({overflow:el.scrollWidth>el.clientWidth+2,rows:[...el.querySelectorAll('.check-line')].filter(l=>l.getClientRects().length).map(l=>{const i=l.querySelector('input').getBoundingClientRect(),t=l.querySelector('span').getBoundingClientRect();return {inputWidth:i.width,spanWidth:t.width,overlap:i.right>t.left,spanHeight:t.height,rowHeight:l.getBoundingClientRect().height}})}));
  assert(!state.overflow,selector+' overflow '+width);
  assert(state.rows.length>=2);for(const row of state.rows){assert(row.inputWidth>=16&&row.inputWidth<=22);assert(!row.overlap);assert(row.spanWidth>=150);assert(row.rowHeight>=row.spanHeight);}

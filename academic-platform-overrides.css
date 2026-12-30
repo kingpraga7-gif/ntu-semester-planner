@@ -400,3 +400,5 @@
 @media(max-width:560px){#consentDialog .consent-summary article{grid-template-columns:minmax(0,1fr)}#onboardingDialog h2{font-size:24px}#onboardingDialog .onboarding-actions button,#consentDialog .dialog-actions button{white-space:normal}}
 .import-warnings{padding:12px 14px;margin:12px 0;border:1px solid #e7c893;background:#fff8e9;border-radius:10px;line-height:1.5;font-size:13px;overflow-wrap:anywhere}
 .import-warnings ul{margin:6px 0;padding-left:20px}.import-row-source{grid-column:1/-1;font-size:12px;line-height:1.4;color:#52675e;overflow-wrap:anywhere}.ocr-class-row.needs-review{border-color:#c78c48;background:#fff8ed}
+
+#onboardingDialog .onboarding-google-gate > .google-mark{display:grid;place-items:center;overflow:hidden;min-width:28px;line-height:1}
