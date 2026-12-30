@@ -277,18 +277,12 @@ revoke all on table public.ai_timetable_usage from anon, authenticated;
 
 drop function if exists public.consume_ai_timetable_quota();
 
-create or replace function public.consume_ai_timetable_quota()
-returns table (
-  allowed boolean,
-  remaining_today integer,
-  remaining_month integer,
-  bonus_credits integer,
-  used_bonus boolean
-)
-language plpgsql
-security definer
-set search_path=public
-as $$
+CREATE OR REPLACE FUNCTION public.consume_ai_timetable_quota()
+ RETURNS TABLE(allowed boolean, remaining_today integer, remaining_month integer, bonus_credits integer, used_bonus boolean)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
 declare
   caller uuid := auth.uid();
   singapore_day date := timezone('Asia/Singapore',now())::date;
@@ -297,30 +291,36 @@ declare
   month_count integer := 0;
   bonus_balance integer := 0;
   daily_limit constant integer := 2;
-  monthly_limit constant integer := 10;
+  monthly_limit constant integer := 5;
+  owner_testing boolean := false;
 begin
   if caller is null then
     raise exception 'Authentication required' using errcode='42501';
   end if;
+
+  -- Only the owner may use additional admin testing credits; other accounts have a hard cap.
+  select exists(select 1 from public.app_admins where user_id=caller and role='owner') into owner_testing;
 
   -- Serialise quota checks for one account so parallel uploads cannot bypass
   -- either limit.
   perform pg_advisory_xact_lock(hashtext(caller::text)::bigint);
 
   select coalesce((
-    select request_count-bonus_count
+    select request_count-case when owner_testing then bonus_count else 0 end
     from public.ai_timetable_usage
     where user_id=caller and usage_day=singapore_day
   ),0) into today_count;
 
-  select coalesce(sum(request_count-bonus_count),0)::integer
+  select coalesce(sum(request_count-case when owner_testing then bonus_count else 0 end),0)::integer
   into month_count
   from public.ai_timetable_usage
   where user_id=caller
     and usage_day>=singapore_month
     and usage_day<(singapore_month + interval '1 month')::date;
-  select coalesce((select balance from public.ai_timetable_credits where user_id=caller),0)
-  into bonus_balance;
+  if owner_testing then
+    select coalesce((select balance from public.ai_timetable_credits where user_id=caller),0)
+    into bonus_balance;
+  end if;
 
 
   if today_count<daily_limit and month_count<monthly_limit then
@@ -331,7 +331,7 @@ begin
         updated_at=now();
 
     return query select true,
-      daily_limit-today_count-1,
+      least(daily_limit-today_count-1,monthly_limit-month_count-1),
       monthly_limit-month_count-1,
       bonus_balance,
       false;
@@ -352,7 +352,7 @@ begin
         updated_at=now();
 
     return query select true,
-      greatest(0,daily_limit-today_count),
+      greatest(0,least(daily_limit-today_count,monthly_limit-month_count)),
       greatest(0,monthly_limit-month_count),
       bonus_balance,
       true;
@@ -360,14 +360,13 @@ begin
   end if;
 
   return query select false,
-    greatest(0,daily_limit-today_count),
+    greatest(0,least(daily_limit-today_count,monthly_limit-month_count)),
     greatest(0,monthly_limit-month_count),
     0,
     false;
 end;
-$$;
-
-revoke all on function public.consume_ai_timetable_quota() from public;
+$function$;
+revoke all on function public.consume_ai_timetable_quota() from public, anon;
 grant execute on function public.consume_ai_timetable_quota() to authenticated;
 
 drop function if exists public.grant_ai_timetable_credits(text,integer);

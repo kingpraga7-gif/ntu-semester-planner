@@ -49,7 +49,7 @@ module.exports = async function planPreferences(req, res) {
     const rows = await quotaResponse.json();
     quota = Array.isArray(rows) ? rows[0] : rows;
     if (!quotaResponse.ok || typeof quota?.allowed !== 'boolean') return send(res, 503, { code: 'QUOTA_UNAVAILABLE', error: 'The shared AI allowance could not be checked. No AI request was sent.' });
-    if (!quota.allowed) return send(res, 429, { code: 'QUOTA_REACHED', error: 'Your shared AI allowance is used up. Edit preferences manually, or ask the owner for extra credits.' });
+    if (!quota.allowed) return send(res, 429, { code: 'QUOTA_REACHED', error: 'Your shared AI allowance is used up. Edit preferences manually or try again when it resets.' });
   } catch { return send(res, 503, { code: 'QUOTA_UNAVAILABLE', error: 'The shared AI allowance could not be checked. No AI request was sent.' }); }
   const usage = { remainingToday: quota.remaining_today, remainingMonth: quota.remaining_month, bonusCredits: quota.bonus_credits, usedBonus: !!quota.used_bonus, allowanceUsed: true };
   const fail = (code, error) => send(res, 502, { ...usage, code, error: `${error} This attempt used one shared AI allowance. You can edit preferences manually.` });

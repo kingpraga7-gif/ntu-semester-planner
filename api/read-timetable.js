@@ -158,7 +158,7 @@ module.exports = async function readTimetable(request, response) {
     if (!quota.allowed) {
       return send(response, 429, {
         code: 'QUOTA_REACHED',
-        error: 'Your included timetable-reader allowance and extra credits are used up. Contact the app owner if you need more',
+        error: 'Your AI allowance is used up. Try again when it resets, or use the local reader.',
         remainingToday: quota.remaining_today,
         remainingMonth: quota.remaining_month,
         bonusCredits: quota.bonus_credits

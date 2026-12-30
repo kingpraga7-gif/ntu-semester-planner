@@ -1,7 +1,7 @@
-const CACHE = 'ntu-planner-v51-subject-only';
+const CACHE = 'ntu-planner-v52-five-ai-cap';
 const ASSETS = [
-  './?release=51',
-  'index.html?v=51',
+  './?release=52',
+  'index.html?v=52',
   'styles.css?v=26',
   'calendar-fixes.css?v=26',
   'photo-import.css?v=34',
@@ -32,7 +32,7 @@ const ASSETS = [
   'venue-official.js?v=49',
   'venue-data.js?v=49',
   'venue-guide.js?v=49',
-  'app.js?v=51',
+  'app.js?v=52',
   'academic-records.js?v=49',
   'manifest.webmanifest?v=42',
   'inbox.css?v=51',
@@ -67,7 +67,7 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(cache => cache.put(request, copy));
         return response;
       })
-      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=51') || caches.match('index.html?v=51')))
+      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=52') || caches.match('index.html?v=52')))
   );
 });
 
