@@ -53,7 +53,7 @@ Browser regression checks are in `tests/catalogue-browser.cjs`. With Playwright 
 
 ## Release 33 public premium reader and owner credits
 
-Every signed-in account can use the premium registration-table reader without a shared access code. The server validates the user's Supabase session and provides 2 AI requests per Singapore calendar day and a hard cap of 5 per calendar month for regular accounts, shared across AI features. Additional testing credits are redeemable only by the verified owner. Anonymous users keep the free on-device reader.
+Every signed-in account can use the premium registration-table reader without a shared access code. The server validates the user's Supabase session and provides five included AI scans per Singapore calendar month, shared across AI features with no daily limit. Users may request extra scans in Settings; the owner reviews and approves or declines requests from Admin. Approved credits are consumed after included scans and remain available until used. Apply supabase-ai-credit-requests-migration.sql after the existing schema. Anonymous users keep the free on-device reader.
 
 Run `supabase-public-ai-reader-migration.sql` once before deploying this release. The migration creates only private quota counters and a signed-in RPC; it does not alter planner entries. Keep the OpenAI API key only in Vercel and keep an OpenAI project budget or spend alert enabled.
 

@@ -14,7 +14,7 @@ The search respects explicit teaching weeks, rejects class overlaps, retains wee
 
 `api/plan-preferences.js` uses the same server-side `OPENAI_API_KEY`, Supabase URL and publishable key as the photo reader. It verifies the Google-linked user through Supabase Auth and consumes the existing atomic `consume_ai_timetable_quota` before making exactly one OpenAI request. No database migration is needed. The existing photo reader is unchanged.
 
-**The allowance is shared with photo imports.** The shared allowance includes 2 requests/day and 5/month for regular accounts, using Singapore dates. Only the owner can redeem additional admin testing credits. Deployed database configuration is authoritative. Failed AI attempts count once quota has been reserved, and the UI explains this. A separate, more generous text-planning allowance can be added later as an explicit database change.
+**The allowance is shared with photo imports.** The shared allowance includes five scans per Singapore calendar month across AI features, without a daily limit. Users can request extra scans in Settings and the owner must approve them. Deployed database configuration is authoritative. Failed AI attempts count once quota has been reserved, and the UI explains this. A separate, more generous text-planning allowance can be added later as an explicit database change.
 
 - Model: `OPENAI_PLANNER_MODEL`, otherwise `OPENAI_TIMETABLE_MODEL`, otherwise `gpt-6-luna`. The photo-reader model is not changed.
 - One request per interpretation, up to 1,000 input characters and 1,800 output tokens including reasoning; no automatic retries. Parsing uses structured output plus independent runtime validation.

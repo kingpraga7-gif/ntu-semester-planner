@@ -105,8 +105,8 @@ window.PlannerAssistant = {
         reviewNeeded = true;
         $('#plannerAiReview').hidden = false;
         $('#confirmPlannerPreferences').checked = false;
-        const quota = Number.isInteger(result.remainingToday) && Number.isInteger(result.remainingMonth)
-          ? ` Shared allowance left: ${result.remainingToday} today, ${result.remainingMonth} this month${result.bonusCredits ? `, plus ${result.bonusCredits} extra credits` : ''}.` : '';
+        const quota = Number.isInteger(result.remainingMonth)
+          ? ` Shared allowance left: ${result.remainingMonth} this month${result.bonusCredits ? `, plus ${result.bonusCredits} extra credits` : ''}.` : '';
         status(`Preferences are ready to review.${quota}`);
         $('#planSummary').textContent = 'Review the editable preferences and any notes, confirm them, then generate options.';
         $('#plannerReviewTitle').focus();

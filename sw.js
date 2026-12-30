@@ -1,14 +1,14 @@
-const CACHE = 'ntu-planner-v52-five-ai-cap';
+const CACHE = 'ntu-planner-v53-credit-requests';
 const ASSETS = [
-  './?release=52',
-  'index.html?v=52',
+  './?release=53',
+  'index.html?v=53',
   'styles.css?v=26',
   'calendar-fixes.css?v=26',
   'photo-import.css?v=34',
   'multi-photo-import.css?v=26',
   'week-data.css?v=26',
   'wish-only.css?v=26',
-  'sync.css?v=42',
+  'sync.css?v=53',
   'venue-guide.css?v=26',
   'day-overview.css?v=26',
   'todo.css?v=26',
@@ -19,9 +19,9 @@ const ASSETS = [
   'app-tour.css?v=34',
   'planner-preferences.js?v=49',
   'planner-engine.js?v=49',
-  'planner-assistant.js?v=49',
+  'planner-assistant.js?v=53',
   'academic-platform.js?v=49',
-  'app-tour.js?v=42',
+  'app-tour.js?v=53',
   'data/catalogues.json',
   'data/modules-2026-s2-ntumods.json',
   'data/modules-2026-s1.json',
@@ -32,12 +32,13 @@ const ASSETS = [
   'venue-official.js?v=49',
   'venue-data.js?v=49',
   'venue-guide.js?v=49',
-  'app.js?v=52',
+  'app.js?v=53',
   'academic-records.js?v=49',
   'manifest.webmanifest?v=42',
   'inbox.css?v=51',
   'inbox-core.js?v=51',
-  'inbox.js?v=51',
+  'inbox.js?v=53',
+  'credit-requests.js?v=53',
   'icon.svg?v=26',
   'assets/registration-upload-guide-v1.png',
 ];
@@ -67,7 +68,7 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(cache => cache.put(request, copy));
         return response;
       })
-      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=52') || caches.match('index.html?v=52')))
+      .catch(() => caches.match(request).then(cached => cached || caches.match('./?release=53') || caches.match('index.html?v=53')))
   );
 });
 
